@@ -1,6 +1,6 @@
 # PROGRESS
 
-## Current phase: 0 — Paper Kit (in progress)
+## Current phase: 0–3 build-out (owner asked for usable-today speed; phases pipelined, each still test-gated)
 
 ## Kickoff answers (2026-12-11)
 | # | Question | Answer |
@@ -24,8 +24,32 @@
 - [x] Web shell: PWA manifest + service worker, router with Pages base, 404 fallback, icons, CSP
 - [x] CI (check + gitleaks), Pages deploy workflow, size budget script (68 KB / 180 KB)
 - [x] gitleaks pre-commit hook (`.githooks/pre-commit`)
-- [ ] WP-01 kit components · WP-02 fx (sound, flash, texture) · WP-03 /kit route + snapshots
+- [x] WP-01 kit components · WP-02 fx (sound, flash, texture) · WP-03 /kit route + Chromium snapshots (DeepSeek, reviewed)
+- [ ] WebKit snapshots: WebKit not installed in the build container; generate in CI (`WEBKIT_SNAPSHOTS=1`)
+
+## Phase 1 log (sync + notes)
+- [x] Sync engine (lead): conditional ref GET → tree diff → changed blobs only; one-commit pushes via Git Data API; non-ff → pull + 3-way merge + retry (max 5, backoff); serialized ops; atomic `update()` for editors
+- [x] Merge rules (lead): notes line diff3 with markers; inbox union of appends; lists row/cell; signal per item; config remote-wins
+- [x] Two-device offline suite, both orders, all four kinds; byte-exact BOM/CRLF/Urdu/emoji round-trip
+- [x] Vault (lead): AES-GCM-256, PBKDF2-SHA256 310k, fresh salt/IV
+- [x] Dexie store, session (onboarding → locked → ready), scheduler (60 s pull visible, 4 s idle push, blur/pagehide push, auto-lock)
+- [x] WP-04 shell/onboarding/lock/capture/settings · WP-05 notes editor + history (DeepSeek, reviewed; lead fixed an editor/pull race)
+- [x] `slate-notes` seeded (config, theme, 5 lists, welcome note)
+- [ ] Live test against the real repo: GitHub API writes are blocked from the build container. Opt-in test `packages/core/src/sync/live.test.ts` for the owner's machine.
+
+## Phase 2–3 log
+- [x] SIGNAL format + merge, schedule (05:00 boundary, quiet hours, gate nag, ladder) — lead, fake-clock tests
+- [x] List format (canonical table, property-tested round-trip) + row/cell merge — lead
+- [x] SIGNAL hooks, in-app nag loop, list mutation API — lead
+- [ ] WP-06 Today / gate / stand · WP-07 grid + Business/School/Tasks (in progress)
+
+## Deviations / notes
+- Tests use an HTTP-level fake GitHub (`packages/core/src/sync/testing/fake-github.ts`) instead of MSW: same coverage, no extra dependency.
+- Spec example `Thu 11 Dec 2026` is a Friday; the app writes the correct weekday.
+- Initial JS is 147 KB gz (budget 180): yaml + Dexie are the bulk. Lazy-load yaml in Phase 8 if headroom is needed. Notes chunk (CodeMirror) is 180 KB gz, lazy.
+- GitHub 304s: conditional requests made with an Authorization header and answered 304 do not count against the primary rate limit (GitHub REST docs, "Use conditional requests"). Debug panel in Settings shows remaining quota and request count.
 
 ## Blocked on owner
-- Create `slate-notes` (private) and grant the Claude GitHub App access.
-- Pages deploys from `main`: merge permission needed.
+- Enable Pages: repo Settings → Pages → Source: GitHub Actions (API is blocked from here).
+- Permission to merge `claude/busy-clarke-u1jue6` into `main` (Pages deploys from main).
+- A fine-grained PAT for `slate-notes` (Contents read/write) entered in the app's onboarding on each device.

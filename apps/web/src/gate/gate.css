@@ -1,0 +1,283 @@
+/* SIGNAL gate and nag surfaces (WP-06). No shadows, gradients, blur, transitions or animations.
+   Colour only through tokens; red is reserved for SIGNAL content. */
+
+.gt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.gt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 760px;
+  margin: auto 0;
+}
+
+.gt-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+
+.gt-subtitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  line-height: var(--lh);
+  color: var(--ink-2);
+}
+
+.gt-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.gt-yesterday {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-card);
+}
+
+.gt-yesterday__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gt-yesterday__item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+
+.gt-yesterday__tag {
+  min-width: 2em;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.gt-yesterday__text {
+  flex: 1;
+  min-width: 12ch;
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.gt-carry {
+  flex: none;
+}
+
+.gt-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gt-input {
+  font-size: 1.5rem;
+}
+
+.gt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gt-chip {
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gt-chip:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--ink-3);
+  color: var(--ink-3);
+}
+
+.gt-error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.gt-set {
+  display: flex;
+}
+
+.gt-set__button {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.1rem;
+  letter-spacing: 0.14em;
+}
+
+.gt-escapes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.gt-snooze {
+  flex: 1 1 220px;
+}
+
+.gt-hold {
+  position: relative;
+  flex: 1 1 220px;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4) calc(var(--space-2) + 8px);
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.gt-hold__fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 8px;
+  background: var(--ink);
+}
+
+.gt-hold__label {
+  position: relative;
+  z-index: 1;
+}
+
+.gt-skip-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.gt-reason-hint {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.gt-skip-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gt-nag {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 220;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom: var(--border) solid var(--paper);
+  font-family: var(--font-body);
+}
+
+.gt-nag__message {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.gt-nag__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gt-nag__button {
+  border-color: var(--paper);
+}
+
+.gt-nag--overlay {
+  inset: 0;
+  z-index: 260;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-4);
+  border: 0;
+  text-align: center;
+}
+
+.gt-nag__kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.gt-nag__message--big {
+  flex: none;
+  max-width: 20ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4.5vw, 3rem);
+  line-height: 1.15;
+}
+
+.gt-nag--overlay .gt-nag__actions {
+  justify-content: center;
+}
+
+.gt-nag__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--paper);
+}

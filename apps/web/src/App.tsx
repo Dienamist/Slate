@@ -5,6 +5,7 @@ import { Lock } from './screens/Lock';
 import { Onboarding } from './screens/Onboarding';
 import { Layout } from './shell/Layout';
 import TodaySection from './sections/today/TodaySection';
+import { SignalLayer } from './SignalLayer';
 
 const Kit = lazy(() => import('./routes/Kit'));
 const BusinessSection = lazy(() => import('./sections/business/BusinessSection'));
@@ -12,6 +13,7 @@ const SchoolSection = lazy(() => import('./sections/school/SchoolSection'));
 const TasksSection = lazy(() => import('./sections/tasks/TasksSection'));
 const NotesSection = lazy(() => import('./sections/notes/NotesSection'));
 const SettingsSection = lazy(() => import('./sections/settings/SettingsSection'));
+const Stand = lazy(() => import('./sections/today/Stand'));
 
 export type SectionId = 'today' | 'business' | 'school' | 'tasks' | 'notes' | 'settings';
 
@@ -43,6 +45,14 @@ export function App() {
   if (phase === 'onboarding') return <Onboarding />;
   if (phase === 'locked') return <Lock />;
 
+  if (route.startsWith('/stand')) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Stand />
+      </Suspense>
+    );
+  }
+
   const section = sectionOf(route);
   let body: ReactNode;
   switch (section) {
@@ -65,8 +75,11 @@ export function App() {
       body = <TodaySection />;
   }
   return (
-    <Layout section={section}>
-      <Suspense fallback={<Loading />}>{body}</Suspense>
-    </Layout>
+    <>
+      <Layout section={section}>
+        <Suspense fallback={<Loading />}>{body}</Suspense>
+      </Layout>
+      <SignalLayer />
+    </>
   );
 }

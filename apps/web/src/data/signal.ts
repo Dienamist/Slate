@@ -24,8 +24,15 @@ export const cfg = DEFAULT_CONFIG;
 function useNow(everyMs = 30_000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), everyMs);
-    return () => clearInterval(t);
+    const tick = () => setNow(new Date());
+    const t = setInterval(tick, everyMs);
+    window.addEventListener('slate:snooze', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('slate:snooze', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [everyMs]);
   return now;
 }
