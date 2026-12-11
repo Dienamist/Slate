@@ -26,7 +26,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @slate/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @slate/web exec playwright test e2e/app.spec.ts --project=chromium-ipad --trace off
+      - run: pnpm --filter @slate/web exec playwright test e2e/app.spec.ts e2e/grid.spec.ts --project=chromium-ipad --trace off
         env: { CI: 'true' }
   secrets:
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ import { Lock } from './screens/Lock';
 import { Onboarding } from './screens/Onboarding';
 import { Layout } from './shell/Layout';
 import TodaySection from './sections/today/TodaySection';
+import { ErrorBoundary } from './ErrorBoundary';
 import { SignalLayer } from './SignalLayer';
 
 const Kit = lazy(() => import('./routes/Kit'));
@@ -77,9 +78,13 @@ export function App() {
   return (
     <>
       <Layout section={section}>
-        <Suspense fallback={<Loading />}>{body}</Suspense>
+        <ErrorBoundary resetKey={route}>
+          <Suspense fallback={<Loading />}>{body}</Suspense>
+        </ErrorBoundary>
       </Layout>
-      <SignalLayer />
+      <ErrorBoundary resetKey="signal">
+        <SignalLayer />
+      </ErrorBoundary>
     </>
   );
 }

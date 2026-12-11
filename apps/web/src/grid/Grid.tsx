@@ -674,7 +674,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
       const options = col.options ?? [];
       return (
         <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
-          <select className="gr-select gr-select--new" value={value} onChange={(e) => setDraft((d) => ({ ...d, [col.key]: e.currentTarget.value }))}>
+          <select className="gr-select gr-select--new" value={value} onChange={(e) => { const v = e.currentTarget.value; setDraft((d) => ({ ...d, [col.key]: v })); }}>
             <option value="">—</option>
             {options.map((o) => (
               <option key={o} value={o}>
@@ -689,7 +689,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
       const options = relationOptionsByCol[col.key] ?? [];
       return (
         <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
-          <select className="gr-select gr-select--new" value={value} onChange={(e) => setDraft((d) => ({ ...d, [col.key]: e.currentTarget.value }))}>
+          <select className="gr-select gr-select--new" value={value} onChange={(e) => { const v = e.currentTarget.value; setDraft((d) => ({ ...d, [col.key]: v })); }}>
             <option value="">—</option>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
@@ -706,7 +706,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
           className="gr-new-input"
           value={value}
           placeholder={col.label}
-          onChange={(e) => setDraft((d) => ({ ...d, [col.key]: e.currentTarget.value }))}
+          onChange={(e) => { const v = e.currentTarget.value; setDraft((d) => ({ ...d, [col.key]: v })); }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -763,7 +763,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
               <Select value={controls.filterOp} options={[...FILTER_OPS]} onChange={(v) => setControls((p) => ({ ...p, filterOp: v as FilterOp }))} />
             ) : null}
             {controls.filterCol ? (
-              <TextInput label="" placeholder="value (e.g. today+3)" value={controls.filterVal} onChange={(e) => setControls((p) => ({ ...p, filterVal: e.currentTarget.value }))} />
+              <TextInput label="" placeholder="value (e.g. today+3)" value={controls.filterVal} onChange={(e) => { const v = e.currentTarget.value; setControls((p) => ({ ...p, filterVal: v })); }} />
             ) : null}
             <KeySelect
               value={controls.groupCol}
