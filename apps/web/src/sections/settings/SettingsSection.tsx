@@ -3,11 +3,13 @@ import {
   Button,
   Card,
   loadAppearance,
+  loadOmarchyPalette,
   Modal,
   saveAppearance,
   Select,
   sound,
   THEMES,
+  themeById,
   Toggle,
   type Appearance,
   type FontPair,
@@ -86,6 +88,10 @@ export default function SettingsSection() {
   const conflicts = status?.conflicts ?? [];
   const rate = engine?.rateLimit ?? null;
 
+  const omarchyPalette = loadOmarchyPalette();
+  const omarchyColors = omarchyPalette ?? themeById('paper');
+  const omarchySelected = appearance.theme === 'omarchy';
+
   return (
     <div className="st-section">
       <h1 className="st-title">SETTINGS</h1>
@@ -95,6 +101,39 @@ export default function SettingsSection() {
           <div className="st-row st-row--start">
             <span className="st-label">THEME</span>
             <div className="st-themes" role="group" aria-label="THEME">
+              <button
+                type="button"
+                className="st-theme"
+                aria-pressed={omarchySelected}
+                style={{
+                  background: omarchyColors.paper,
+                  color: omarchyColors.ink,
+                  borderColor: omarchyColors.ink,
+                  borderWidth: omarchySelected ? 'calc(var(--border) * 2)' : 'var(--border)',
+                }}
+                onClick={() => changeTheme('omarchy')}
+              >
+                <span className="st-theme__name">Omarchy</span>
+                {omarchyPalette?.name ? (
+                  <span className="st-theme__omarchy-name">{omarchyPalette.name}</span>
+                ) : null}
+                <span className="st-theme__sample" style={{ color: omarchyColors.ink2 }}>
+                  Aa 123
+                </span>
+                <span className="st-theme__bar" aria-hidden="true">
+                  <span style={{ background: omarchyColors.ink }} />
+                  <span style={{ background: omarchyColors.ink2 }} />
+                  <span style={{ background: omarchyColors.ink3 }} />
+                </span>
+                <span
+                  className="st-theme__signal"
+                  style={{ background: omarchyColors.signal }}
+                  aria-hidden="true"
+                />
+                {omarchyPalette ? null : (
+                  <span className="st-theme__wait">Waiting for the Omarchy plugin</span>
+                )}
+              </button>
               {THEMES.map((theme) => {
                 const selected = appearance.theme === theme.id;
                 return (
@@ -149,10 +188,6 @@ export default function SettingsSection() {
           <div className="st-row">
             <span className="st-label">PURE MONO</span>
             <Toggle label={appearance.mono ? 'ON' : 'OFF'} checked={appearance.mono} onChange={changeMono} />
-          </div>
-          <div className="st-row st-row--disabled">
-            <span className="st-label">OMARCHY THEME</span>
-            <span className="st-hint">Follow Omarchy theme — coming in Phase 4</span>
           </div>
         </div>
       </Card>

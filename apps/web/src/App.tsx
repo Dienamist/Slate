@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { useOmarchyThemeSync } from './data/omarchy-theme';
 import { useSession } from './data/session';
 import { useRoute } from './router';
 import { Lock } from './screens/Lock';
@@ -31,6 +32,7 @@ export function App() {
   const route = useRoute();
   const phase = useSession((s) => s.phase);
   const init = useSession((s) => s.init);
+  useOmarchyThemeSync();
   useEffect(() => {
     void init();
   }, [init]);

@@ -26,10 +26,46 @@ export const THEMES: Theme[] = [
   { id: 'solarized-light', name: 'Solarized Light', dark: false, paper: '#fdf6e3', ink: '#073642', ink2: '#586e75', ink3: '#93a1a1', signal: '#dc322f' },
 ];
 
+/** A palette synced from the Omarchy plugin (`.slate/theme.json`, SPEC §6.3). */
+export interface Palette {
+  paper: string;
+  ink: string;
+  ink2: string;
+  ink3: string;
+  signal: string;
+  dark: boolean;
+  name?: string;
+}
+
 export const DEFAULT_THEME = 'paper';
 
 export function themeById(id: string): Theme {
   return THEMES.find((theme) => theme.id === id) ?? THEMES[0]!;
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+function normalizeHex(value: unknown): string | null {
+  return typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : null;
+}
+
+/**
+ * Validate a synced theme file (or the old seed file) into a Palette.
+ * Every colour must be `#rrggbb` — the values go straight into CSS, so anything
+ * else (`red; background:url(x)`, 3-digit hex, non-strings) is rejected.
+ */
+export function parsePalette(json: unknown): Palette | null {
+  if (typeof json !== 'object' || json === null) return null;
+  const value = json as Record<string, unknown>;
+  const paper = normalizeHex(value.paper);
+  const ink = normalizeHex(value.ink);
+  const ink2 = normalizeHex(value.ink2);
+  const ink3 = normalizeHex(value.ink3);
+  const signal = normalizeHex(value.signal);
+  if (!paper || !ink || !ink2 || !ink3 || !signal) return null;
+  const dark = typeof value.dark === 'boolean' ? value.dark : luminance(paper) < 0.4;
+  const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : undefined;
+  return { paper, ink, ink2, ink3, signal, dark, name };
 }
 
 function channel(hex: string, index: number): number {

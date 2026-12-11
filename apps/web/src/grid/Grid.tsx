@@ -2,16 +2,16 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { getCoreRowModel, useLegacyTable, type LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { COLUMN_TYPES, type Column, type ListDoc, type Row, type View } from '@slate/core';
 import { Button, Card, Checkbox, Modal, Select, Sheet, TextInput, Toast } from '@slate/ui';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { addRow, deleteRows, resolveCellConflict, restoreRows, updateCells, updateRow, updateSchema, useCellConflicts, useList } from '../data/lists';
 import { CellEditor, type EditMove, type RelationOption } from './editors';
 import { cellText, computeTotal } from './format';
 import { filterRows, filterToString, parseFilter, parseSort, sortRows, sortToString, type FilterOp, type SortDir } from './query';
+import { fitWidths } from './layout';
 import { safeHref } from './safe-href';
 import { parseTable, serializeCsv, serializeTsv } from './tsv';
 import './grid.css';
 
-const DEFAULT_WIDTH = 160;
 
 
 
@@ -188,6 +188,22 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
   const [labels, setLabels] = useState<Record<string, Map<string, string>>>({});
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const newRowRef = useRef<HTMLDivElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [avail, setAvail] = useState(0);
+  const [pendingEdit, setPendingEdit] = useState<string | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    // clientWidth excludes the border; that is exactly the room the columns have.
+    const measure = () => setAvail(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const widths = useMemo(() => fitWidths(visibleColumns, avail), [visibleColumns, avail]);
+  const w = useCallback((col: Column) => widths.get(col.key) ?? 150, [widths]);
   const draggingRef = useRef(false);
   const touchRef = useRef<number | null>(null);
 
@@ -268,11 +284,12 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     const out = new Map<string, number>();
     for (const c of pinned) {
       out.set(c.key, acc);
-      acc += c.width ?? DEFAULT_WIDTH;
+      acc += w(c);
     }
     return out;
-  }, [pinned]);
-  const totalWidth = visibleColumns.reduce((sum, c) => sum + (c.width ?? DEFAULT_WIDTH), 0);
+  }, [pinned, w]);
+  const overflowing = avail > 0 && visibleColumns.reduce((sum, c) => sum + w(c), 0) > avail + 1;
+  const totalWidth = visibleColumns.reduce((sum, c) => sum + (w(c)), 0);
 
   function rect(): { row0: number; row1: number; col0: number; col1: number } | null {
     if (!anchor || !active) return null;
@@ -315,6 +332,15 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     if (!extend) setAnchor(next);
     virtualizer.scrollToIndex(nri, { align: 'auto' });
   }
+
+  useEffect(() => {
+    if (!pendingEdit || !rowIndexById.has(pendingEdit)) return;
+    const first = visibleColumns[0];
+    setPendingEdit(null);
+    if (!first) return;
+    setActive({ rowId: pendingEdit, colKey: first.key });
+    setEditing({ rowId: pendingEdit, colKey: first.key, initialValue: '' });
+  }, [pendingEdit, rowIndexById, visibleColumns]);
 
   function startEdit(rowId: string, colKey: string, initialValue?: string): void {
     const row = rowIndexById.has(rowId) ? rows[rowIndexById.get(rowId) ?? 0] : undefined;
@@ -419,6 +445,10 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     const key = e.key;
     const mod = e.metaKey || e.ctrlKey;
     if (editing) return;
+    // Keys typed into a form field (the entry line, a select, an editor) belong to that field.
+    // Without this, typing in the entry line would start editing the selected cell and overwrite it.
+    const target = e.target as HTMLElement;
+    if (target !== e.currentTarget && target.closest('input, select, textarea, button, .gr-row--new')) return;
     if (mod && key === 'Backspace') {
       e.preventDefault();
       deleteSelected();
@@ -493,9 +523,21 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     if (draggingRef.current) setActive({ rowId, colKey });
   }
 
-  function onCellTouchStart(row: Row): void {
+  function onCellTouchStart(row: Row, e?: ReactTouchEvent): void {
     if (touchRef.current) window.clearTimeout(touchRef.current);
+    const t = e?.touches[0];
+    touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
     touchRef.current = window.setTimeout(() => setRowAction(row), 500);
+  }
+  /** A swipe is a scroll, never a long-press. */
+  function onCellTouchMove(e: ReactTouchEvent): void {
+    const s = touchStartRef.current;
+    const t = e.touches[0];
+    if (!s || !t) return;
+    if (Math.abs(t.clientX - s.x) > 8 || Math.abs(t.clientY - s.y) > 8) {
+      if (touchRef.current) window.clearTimeout(touchRef.current);
+      touchRef.current = null;
+    }
   }
   function onCellTouchEnd(): void {
     if (touchRef.current) window.clearTimeout(touchRef.current);
@@ -549,7 +591,22 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     const values = Object.fromEntries(Object.entries(draft).filter(([, v]) => v.trim() !== ''));
     if (Object.keys(values).length === 0) return;
     void addRow(path, values)
-      .then(() => setDraft({}))
+      .then(() => {
+        setDraft({});
+        // Ready for the next row straight away: focus the first field of the entry line.
+        requestAnimationFrame(() => {
+          const first = newRowRef.current?.querySelector<HTMLElement>('input, select');
+          first?.focus();
+          newRowRef.current?.scrollIntoView({ block: 'nearest' });
+        });
+      })
+      .catch(() => undefined);
+  }
+
+  /** "+ ADD ROW": a blank row at the end, opened for editing in its first column. */
+  function addBlankRow(): void {
+    void addRow(path, {})
+      .then((id) => setPendingEdit(id))
       .catch(() => undefined);
   }
 
@@ -590,8 +647,8 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
       .filter(Boolean)
       .join(' ');
     const style: CSSProperties = {
-      width: col.width ?? DEFAULT_WIDTH,
-      minWidth: col.width ?? DEFAULT_WIDTH,
+      width: w(col),
+      minWidth: w(col),
     };
     if (col.pinned) {
       style.position = 'sticky';
@@ -607,7 +664,8 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
         onMouseDown={(e) => onCellMouseDown(row.id, col.key, e)}
         onMouseEnter={() => onCellMouseEnter(row.id, col.key)}
         onDoubleClick={() => startEdit(row.id, col.key)}
-        onTouchStart={() => onCellTouchStart(row)}
+        onTouchStart={(e) => onCellTouchStart(row, e)}
+        onTouchMove={onCellTouchMove}
         onTouchEnd={onCellTouchEnd}
       >
         {editingHere ? (
@@ -640,7 +698,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
   }
 
   const headerCells = visibleColumns.map((col) => {
-    const style: CSSProperties = { width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH };
+    const style: CSSProperties = { width: w(col), minWidth: w(col) };
     if (col.pinned) {
       style.position = 'sticky';
       style.left = pinnedOffsets.get(col.key) ?? 0;
@@ -648,14 +706,15 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     }
     return (
       <div key={col.key} className="gr-cell gr-cell--head" style={style}>
-        <span className="gr-cell__head">{col.label}</span>
         <button
           type="button"
-          className="gr-cell__menu"
+          className="gr-cell__headbtn"
           aria-label={`Column menu for ${col.label}`}
+          title={col.label}
           onClick={() => setMenuCol(col)}
         >
-          ▾
+          <span className="gr-cell__head">{col.label}</span>
+          <span className="gr-cell__caret" aria-hidden="true">▾</span>
         </button>
       </div>
     );
@@ -665,7 +724,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     const value = draft[col.key] ?? '';
     if (col.type === 'checkbox') {
       return (
-        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
+        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: w(col), minWidth: w(col) }}>
           <Checkbox label="" checked={value === 'x'} onChange={(v) => setDraft((d) => ({ ...d, [col.key]: v ? 'x' : '' }))} />
         </div>
       );
@@ -673,7 +732,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     if (col.type === 'select') {
       const options = col.options ?? [];
       return (
-        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
+        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: w(col), minWidth: w(col) }}>
           <select className="gr-select gr-select--new" value={value} onChange={(e) => { const v = e.currentTarget.value; setDraft((d) => ({ ...d, [col.key]: v })); }}>
             <option value="">—</option>
             {options.map((o) => (
@@ -688,7 +747,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
     if (col.type === 'relation') {
       const options = relationOptionsByCol[col.key] ?? [];
       return (
-        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
+        <div key={col.key} className="gr-cell gr-cell--new" style={{ width: w(col), minWidth: w(col) }}>
           <select className="gr-select gr-select--new" value={value} onChange={(e) => { const v = e.currentTarget.value; setDraft((d) => ({ ...d, [col.key]: v })); }}>
             <option value="">—</option>
             {options.map((o) => (
@@ -701,7 +760,7 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
       );
     }
     return (
-      <div key={col.key} className="gr-cell gr-cell--new" style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}>
+      <div key={col.key} className="gr-cell gr-cell--new" style={{ width: w(col), minWidth: w(col) }}>
         <input
           className="gr-new-input"
           value={value}
@@ -738,6 +797,9 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
               </Button>
             ))}
             <Button onClick={() => setSaveView(true)}>SAVE VIEW</Button>
+            <Button variant="primary" onClick={addBlankRow}>
+              + ADD ROW
+            </Button>
           </div>
           <div className="gr-controls">
             <KeySelect
@@ -824,17 +886,18 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
                   <div
                     key={col.key}
                     className="gr-cell gr-cell--foot"
-                    style={{ width: col.width ?? DEFAULT_WIDTH, minWidth: col.width ?? DEFAULT_WIDTH }}
+                    style={{ width: w(col), minWidth: w(col) }}
                   >
                     {computeTotal(rows, col)}
                   </div>
                 ))}
               </div>
             ) : null}
+            <div className="gr-row gr-row--new" ref={newRowRef}>{newRowCells}</div>
           </div>
         </div>
+        {overflowing ? <p className="gr-hint">{visibleColumns.length} COLUMNS · SWIPE SIDEWAYS FOR MORE →</p> : null}
 
-        <div className="gr-row gr-row--new">{newRowCells}</div>
       </Card>
 
       {menuCol ? (

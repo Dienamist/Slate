@@ -52,6 +52,8 @@
 - [x] **Bug:** typing in a table's new-row line crashed the app (stale React event in a state updater) → blank screen → reload → lock. Fixed; error boundary per screen; regression e2e `grid.spec.ts` in CI.
 - [x] **Bug:** PWA `autoUpdate` reloaded the page mid-use (→ lock screen). Updates now apply only while locked; checks hourly and on focus.
 - [x] WP-08 (DeepSeek flash, reviewed): 13 themes matching Omarchy names (Paper softened, Tokyo Night, Catppuccin, Gruvbox, Nord, Everforest, Kanagawa, Rosé Pine, Matte Black, Flexoki, Solarized…), all ≥7:1 ink contrast; sans-serif fonts (Space Grotesk + Inter default; Manrope; IBM Plex Sans) replace the pixel font; lines 3px / 2px hairlines. Settings → Appearance.
+- [x] **Tables (owner round 2):** columns fit the screen (all 8 client/deadline columns visible on iPad landscape; shrink to a 96px floor, then swipe sideways with a hint); swipe never triggers the long-press menu; the entry line lives inside the table, keeps focus after Enter for row-after-row typing; **+ ADD ROW** button; whole header is the column-menu button. Caught and fixed before shipping: keys typed in the entry line reached the grid's shortcuts and overwrote the selected row (e2e now asserts every typed row reaches GitHub).
+- [x] WP-09 (DeepSeek flash, reviewed): theme option **Omarchy** follows `.slate/theme.json`; colours strictly validated before reaching CSS.
 - Deviation from SPEC §6: pixel display font removed and multiple palettes added at the owner's request.
 
 ## Demo script (Phases 0–3)

@@ -88,7 +88,11 @@
 
 .gr-scroll {
   overflow: auto;
-  max-height: min(68vh, 720px);
+  /* Use the screen: tall enough to work in, short enough to keep the toolbar in view. */
+  max-height: max(320px, calc(100dvh - 300px));
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
   border: var(--border) solid var(--rule);
   border-radius: var(--radius-ctl);
   background: var(--paper);
@@ -327,9 +331,8 @@
 /* ── new-row line ────────────────────────────────────────────────────────── */
 
 .gr-row--new {
-  border: var(--border) solid var(--rule);
-  border-radius: var(--radius-ctl);
-  overflow: hidden;
+  /* The entry line lives inside the scroll area so it lines up and scrolls with the columns. */
+  border-top: var(--border) solid var(--rule);
 }
 
 .gr-cell--new {
@@ -412,4 +415,34 @@
 
 .gr-cell:has(.gr-chip) {
   padding-right: calc(var(--space-3) + 24px);
+}
+
+.gr-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+}
+
+/* The whole header is the column-menu button: no separate box eating the label's room. */
+.gr-cell__headbtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gr-cell__caret {
+  flex: none;
+  color: var(--ink-3);
 }
