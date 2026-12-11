@@ -1,0 +1,57 @@
+/* Paper Kit base. Rules (SPEC §6.1): no shadows, no gradients, no blur, no glass. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html {
+  font-size: var(--fs-base);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: var(--lh);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  a:hover,
+  .pk-hoverline:hover {
+    text-decoration: underline 1px dotted;
+    text-underline-offset: 3px;
+  }
+}
+:focus-visible {
+  outline: var(--border) solid var(--ink);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}

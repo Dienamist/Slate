@@ -1,0 +1,28 @@
+{
+  "name": "slate",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "pnpm --filter @slate/web dev",
+    "build": "pnpm --filter @slate/web build",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "size": "node scripts/check-size.mjs",
+    "e2e": "pnpm --filter @slate/web e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "latest",
+    "globals": "latest",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2",
+    "fast-check": "latest"
+  }
+}

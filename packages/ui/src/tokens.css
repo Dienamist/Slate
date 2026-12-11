@@ -1,0 +1,44 @@
+/* Paper Kit tokens (SPEC §6.2). Four grey levels + one accent for SIGNAL only. */
+:root {
+  --paper: #e9e7e1;
+  --ink: #141414;
+  --ink-2: #4d4c49;
+  --ink-3: #9a9893;
+  --rule: var(--ink);
+  --signal: #b3261e; /* SIGNAL only */
+  --radius-card: 10px;
+  --radius-ctl: 6px;
+  --border: 2px;
+  --font-display: 'Departure Mono', 'JetBrains Mono', monospace;
+  --font-body: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --fs-base: 18px;
+  --lh: 1.5;
+  --tap: 44px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --grain-opacity: 0.045;
+  --grain-blend: multiply;
+  color-scheme: light;
+}
+[data-mode='night'] {
+  --paper: #121212;
+  --ink: #e6e4de;
+  --ink-2: #b5b3ad;
+  --ink-3: #5e5d5a;
+  --grain-blend: screen;
+  --grain-opacity: 0.035;
+  color-scheme: dark;
+}
+/* Pure mono: the accent collapses to ink. */
+[data-mono='true'] {
+  --signal: var(--ink);
+}
+@media (pointer: coarse) {
+  :root {
+    --fs-base: 19px;
+  }
+}

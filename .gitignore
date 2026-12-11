@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dev-dist/
+*.log
+.env*
+!.env.example
+credentials.json
+apps/web/test-results/
+apps/web/playwright-report/
+.wrangler/
+.DS_Store
