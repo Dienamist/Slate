@@ -117,6 +117,19 @@ describe('push', () => {
     expect(gh.files()['notes/a.md']).toBe('second\n');
   });
 
+  it('update() merges an editor buffer with changes that arrived after it was read', async () => {
+    const gh = seeded();
+    const { engine } = device(gh, 'ipad');
+    await engine.pull();
+    const editorBase = (await engine.read('notes/a.md'))!;
+    gh.commitFiles({ 'notes/a.md': 'line 1\nline 2\nline 3 from web\n' });
+    await engine.pull(); // remote change lands while the editor is still typing
+    const editorText = 'line 1 typed\nline 2\nline 3\n';
+    const { mergeText } = await import('./text-merge');
+    const out = await engine.update('notes/a.md', (cur) => (cur === editorBase ? editorText : mergeText(editorBase, editorText, cur ?? '').text));
+    expect(out).toBe('line 1 typed\nline 2\nline 3 from web\n');
+  });
+
   it('round-trips bytes exactly: BOM, CRLF, Urdu, emoji, no trailing newline', async () => {
     const gh = seeded();
     const a = device(gh, 'ipad');

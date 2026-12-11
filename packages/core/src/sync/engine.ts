@@ -99,6 +99,29 @@ export class SyncEngine {
     this.emitChange([path]);
   }
 
+  /**
+   * Atomic read-modify-write, serialized with pulls and pushes. Use it when the new content was
+   * derived from an older read (e.g. an editor buffer), so nothing that arrived meanwhile is lost.
+   */
+  async update(path: string, fn: (current: string | null) => string | null): Promise<string | null> {
+    validatePath(path);
+    let next: string | null = null;
+    let changed = false;
+    await this.serial(async () => {
+      const rec = (await this.store.get(path)) ?? { path, base: null, baseSha: null, local: null, edits: 0 };
+      next = fn(rec.local);
+      if (rec.local === next) return;
+      changed = true;
+      rec.local = next;
+      rec.edits += 1;
+      if (rec.base === null && rec.local === null) await this.store.remove(path);
+      else await this.store.put(rec);
+      await this.refreshStatus();
+    });
+    if (changed) this.emitChange([path]);
+    return next;
+  }
+
   onStatus(fn: Listener): () => void {
     this.listeners.add(fn);
     fn(this.status);

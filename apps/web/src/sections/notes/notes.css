@@ -1,0 +1,331 @@
+/* NOTES section. Design law: no shadows, gradients, blur, transitions or red.
+   Colours only through Paper Kit variables, targets at least 44px. */
+
+.nt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.nt-head,
+.nt-editor-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.nt-title,
+.nt-editor-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.nt-editor-title {
+  font-size: 1.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nt-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.nt-list {
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.nt-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nt-rows li + li .nt-row,
+.nt-group .nt-row {
+  border-top: 1px solid var(--ink-3);
+}
+
+.nt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nt-row-title {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.nt-row-path {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .nt-row:hover .nt-row-title {
+    text-decoration: underline 1px dotted;
+    text-underline-offset: 3px;
+  }
+}
+
+.nt-row:active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.nt-row:active .nt-row-title,
+.nt-row:active .nt-row-path {
+  color: var(--paper);
+}
+
+.nt-group-title {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  color: var(--ink-2);
+  border-top: var(--border) solid var(--rule);
+}
+
+.nt-group:first-child .nt-group-title {
+  border-top: 0;
+}
+
+.nt-empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.nt-note {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.nt-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-ctl);
+  color: var(--ink);
+}
+
+/* ── editor ─────────────────────────────────────────────────────────────── */
+
+.nt-editor-body {
+  display: flex;
+  min-height: 60vh;
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.nt-editor-body .cm-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.nt-editor-body .cm-editor.cm-focused {
+  outline: none;
+}
+
+.nt-conflict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+}
+
+.nt-conflict-title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+.nt-conflict-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── live preview decorations ───────────────────────────────────────────── */
+
+.cm-line.nt-cm-h1 {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+.cm-line.nt-cm-h2 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.cm-line.nt-cm-h3 {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.nt-cm-strong {
+  font-weight: 600;
+}
+
+.nt-cm-em {
+  font-style: italic;
+}
+
+.nt-cm-code {
+  border: 1px solid var(--ink-3);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.nt-cm-link {
+  text-decoration: underline 1px;
+  text-underline-offset: 2px;
+}
+
+.cm-line.nt-cm-codeblock {
+  border-left: var(--border) solid var(--ink);
+  padding-left: var(--space-3);
+}
+
+.nt-cm-task {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.25em;
+  border: var(--border) solid var(--ink);
+  border-radius: 2px;
+  vertical-align: -0.15em;
+  cursor: pointer;
+}
+
+.nt-cm-task--checked {
+  background: var(--ink);
+}
+
+/* ── forms ──────────────────────────────────────────────────────────────── */
+
+.nt-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.nt-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ── history sheet ──────────────────────────────────────────────────────── */
+
+.nt-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.nt-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.nt-history-list li + li .nt-history-item {
+  border-top: 1px solid var(--ink-3);
+}
+
+.nt-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nt-history-item[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.nt-history-date {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
+.nt-history-item[aria-pressed='true'] .nt-history-date {
+  color: var(--paper);
+}
+
+.nt-history-msg {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.nt-history-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.nt-history-preview {
+  margin: 0;
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--border) solid var(--ink-3);
+  border-radius: var(--radius-ctl);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

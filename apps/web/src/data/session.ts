@@ -137,3 +137,12 @@ export async function writeFile(path: string, content: string | null): Promise<v
   await engine.write(path, content);
   window.dispatchEvent(new CustomEvent('slate:local-write'));
 }
+
+/** Atomic read-merge-write (editors). Returns the content actually stored. */
+export async function updateFile(path: string, fn: (current: string | null) => string | null): Promise<string | null> {
+  const engine = useSession.getState().engine;
+  if (!engine) throw new Error('Slate is locked.');
+  const out = await engine.update(path, fn);
+  window.dispatchEvent(new CustomEvent('slate:local-write'));
+  return out;
+}
