@@ -100,7 +100,10 @@ function Timeline({ items, onGo }: { items: AgendaItem[]; onGo(item: AgendaItem)
             type="button"
             className="td-timeline__event"
             style={{
-              left: `${Math.min(96, Math.max(4, scalePosition(item.time ?? '00:00')))}%`,
+              // Anchor proportionally so items near 23:30 hang left and never clip.
+              left: `${Math.min(100, Math.max(0, scalePosition(item.time ?? '00:00')))}%`,
+              transform: `translateX(-${Math.min(100, Math.max(0, scalePosition(item.time ?? '00:00')))}%)`,
+              maxWidth: '45%',
               top: `${28 + (index % 3) * 34}px`,
             }}
             onClick={() => onGo(item)}
