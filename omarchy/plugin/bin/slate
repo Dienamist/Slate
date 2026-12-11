@@ -998,6 +998,14 @@ def cmd_update(args) -> int:
 
 
 def cmd_setup(args) -> int:
+    try:
+        return setup_interactive(args)
+    except (EOFError, KeyboardInterrupt):
+        print("\nSetup stopped; nothing was saved. Run `slate setup` in a terminal to finish.")
+        return 1
+
+
+def setup_interactive(args) -> int:
     print("Slate setup — connects this machine to your private notes repo.")
     existing = load_cred() or {}
     owner = input(f"GitHub owner [{existing.get('owner', 'Dienamist')}]: ").strip() or existing.get("owner", "Dienamist")
