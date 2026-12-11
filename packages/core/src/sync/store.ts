@@ -8,6 +8,8 @@ export interface FileRecord {
   local: string | null;
   /** Number of local edits since the last push (for the commit message). */
   edits: number;
+  /** List cells where the remote value won a clash; the UI shows a chip with my value. */
+  cellConflicts?: Array<{ row: string; key: string; mine: string }>;
 }
 
 export interface SyncMeta {

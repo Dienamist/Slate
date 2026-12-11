@@ -203,7 +203,8 @@ export class SyncEngine {
   private mergeRecord(rec: FileRecord, theirs: string, sha: string): FileRecord {
     if (!isPending(rec)) return { ...rec, base: theirs, baseSha: sha, local: theirs };
     const merged = mergeFile(rec.path, rec.base, rec.local, theirs);
-    return { ...rec, base: theirs, baseSha: sha, local: merged.text };
+    const cellConflicts = [...(rec.cellConflicts ?? []), ...(merged.cellConflicts ?? [])];
+    return { ...rec, base: theirs, baseSha: sha, local: merged.text, ...(cellConflicts.length ? { cellConflicts } : {}) };
   }
 
   private async pushInner(): Promise<PushResult> {

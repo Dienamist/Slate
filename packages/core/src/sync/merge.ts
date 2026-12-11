@@ -1,3 +1,5 @@
+import { mergeLists, type CellConflict } from '../formats/list-merge';
+import { mergeSignal } from '../formats/signal';
 import { mergeText, type TextMergeResult } from './text-merge';
 
 export type FileKind = 'signal' | 'list' | 'config' | 'inbox' | 'note';
@@ -22,13 +24,20 @@ export function registerMerger(kind: FileKind, merger: Merger): void {
   registry.set(kind, merger);
 }
 
-export function mergeFile(path: string, base: string | null, mine: string | null, theirs: string | null): { text: string | null; conflict: boolean } {
+export function mergeFile(
+  path: string,
+  base: string | null,
+  mine: string | null,
+  theirs: string | null,
+): { text: string | null; conflict: boolean; cellConflicts?: CellConflict[] } {
   // Deletions: an edit always beats a delete, so nothing is lost.
   if (theirs === null && mine === null) return { text: null, conflict: false };
   if (theirs === null) return { text: mine === base ? null : mine, conflict: false };
   if (mine === null) return { text: theirs, conflict: false };
 
   const kind = fileKind(path, theirs);
+  if (kind === 'list') return mergeLists(base ?? '', mine, theirs);
+  if (kind === 'signal') return mergeSignal(base ?? '', mine, theirs);
   const custom = registry.get(kind);
   if (custom) return custom(base ?? '', mine, theirs, path);
   const merged = mergeText(base ?? '', mine, theirs, {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { parseList, serializeList, newList } from '../formats/list';
+import { newSignalDay, parseSignal, serializeSignal } from '../formats/signal';
 import { SyncEngine } from './engine';
 import { GitHubClient } from './github';
 import { MemoryStore } from './store';
@@ -196,6 +198,48 @@ describe('two devices, offline, both reconnect orders', () => {
         await devs.imac.engine.write('notes/a.md', 'line 1\nline 2 kept\nline 3\n');
         await reconnect(devs);
         expect(gh.files()['notes/a.md']).toBe('line 1\nline 2 kept\nline 3\n');
+      });
+
+      it('lists: rows added on both devices and different cells edited all survive', async () => {
+        const path = 'business/clients.md';
+        const list = serializeList({
+          ...newList({ title: 'Clients', columns: [{ key: 'name', label: 'Name', type: 'text' }, { key: 'stage', label: 'Stage', type: 'select', options: ['Lead', 'Active'] }], views: [] }),
+          rows: [{ id: 'k3f9', name: 'Acme', stage: 'Lead' }],
+        });
+        const { gh, devs } = await setup({ [path]: list });
+        const edit = async (dev: ReturnType<typeof device>, fn: (d: ReturnType<typeof parseList>) => void) => {
+          const d = parseList((await dev.engine.read(path))!);
+          fn(d);
+          await dev.engine.write(path, serializeList(d));
+        };
+        await edit(devs.ipad, (d) => {
+          d.rows[0]!.stage = 'Active';
+          d.rows.push({ id: 'ipd1', name: 'From iPad', stage: 'Lead' });
+        });
+        await edit(devs.imac, (d) => {
+          d.rows[0]!.name = 'Acme Ltd';
+          d.rows.push({ id: 'imc1', name: 'From iMac', stage: 'Lead' });
+        });
+        await reconnect(devs);
+        const rows = parseList(gh.files()[path]!).rows;
+        expect(rows.find((r) => r.id === 'k3f9')).toMatchObject({ name: 'Acme Ltd', stage: 'Active' });
+        expect(rows.map((r) => r.id).sort()).toEqual(['imc1', 'ipd1', 'k3f9']);
+        expect(await devs.ipad.engine.read(path)).toBe(gh.files()[path]);
+      });
+
+      it('signal: items marked done on different devices are all done', async () => {
+        const path = 'signal/2026/2026-12-11.md';
+        const day = serializeSignal(newSignalDay('2026-12-11', ['one', 'two', 'three'], '2026-12-11T06:00:00+05:00', 'ipad'));
+        const { gh, devs } = await setup({ [path]: day });
+        const mark = async (dev: ReturnType<typeof device>, i: number) => {
+          const d = parseSignal((await dev.engine.read(path))!);
+          Object.assign(d.items[i]!, { done: true, doneAt: '2026-12-11T10:00:00+05:00' });
+          await dev.engine.write(path, serializeSignal(d));
+        };
+        await mark(devs.ipad, 0);
+        await mark(devs.imac, 2);
+        await reconnect(devs);
+        expect(parseSignal(gh.files()[path]!).items.map((i) => i.done)).toEqual([true, false, true]);
       });
 
       it('config: a same-spot clash resolves to the remote value', async () => {

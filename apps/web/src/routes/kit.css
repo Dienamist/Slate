@@ -1,0 +1,127 @@
+/* /kit layout only. Tokens and component styles come from @slate/ui. No shadows,
+   gradients, blur, transitions or animations (SPEC §6). */
+
+.kit {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-5);
+  padding-bottom: calc(var(--tap) + var(--space-6));
+}
+
+@media (min-width: 900px) {
+  .kit {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .kit__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.kit__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kit__panel > * {
+  flex: 1 1 auto;
+}
+
+.kit__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.kit__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.kit__row > .pk-field,
+.kit__row > .pk-select {
+  flex: 1 1 180px;
+}
+
+.kit__buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.kit__icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-3);
+}
+
+.kit__icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+}
+
+.kit__icon-sizes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+
+.kit__icon-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.kit__grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.kit__grid-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.kit__grid-row:first-child .pk-gridcell {
+  border-top: var(--border) solid var(--rule);
+}
+
+.kit__grid-row .pk-gridcell:first-child {
+  border-left: var(--border) solid var(--rule);
+}
+
+.kit__status-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.kit__note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  line-height: var(--lh);
+  color: var(--ink-2);
+}
