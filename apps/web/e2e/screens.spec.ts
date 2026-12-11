@@ -25,5 +25,10 @@ for (const vp of [{ name: 'landscape', width: 1180, height: 820 }, { name: 'port
     await page.getByRole('button', { name: /set signal/i }).click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: test.info().outputPath(`today-${vp.name}.png`), fullPage: true });
+    for (const section of ['business', 'school', 'tasks']) {
+      await page.getByRole('link', { name: new RegExp(`^${section}$`, 'i') }).or(page.getByRole('button', { name: new RegExp(`^${section}$`, 'i') })).first().click();
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: test.info().outputPath(`${section}-${vp.name}.png`) });
+    }
   });
 }

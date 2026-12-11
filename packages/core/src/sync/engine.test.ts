@@ -267,6 +267,38 @@ describe('two devices, offline, both reconnect orders', () => {
     });
   }
 
+  it('lists: a same-cell clash keeps remote, shows a chip, and "keep mine" restores the losing value', async () => {
+    const path = 'business/clients.md';
+    const list = serializeList({
+      ...newList({ title: 'Clients', columns: [{ key: 'name', label: 'Name', type: 'text' }], views: [] }),
+      rows: [{ id: 'k3f9', name: 'Acme' }],
+    });
+    const gh = seeded({ [path]: list });
+    const ipad = device(gh, 'ipad');
+    const imac = device(gh, 'imac');
+    await ipad.engine.pull();
+    await imac.engine.pull();
+    const setName = async (dev: ReturnType<typeof device>, name: string) => {
+      const d = parseList((await dev.engine.read(path))!);
+      d.rows[0]!.name = name;
+      await dev.engine.write(path, serializeList(d));
+    };
+    await setName(imac, 'Acme Remote');
+    await imac.engine.sync();
+    await setName(ipad, 'Acme Mine');
+    await ipad.engine.sync();
+
+    expect(parseList(gh.files()[path]!).rows[0]!.name).toBe('Acme Remote');
+    expect(await ipad.engine.cellConflicts(path)).toEqual([{ row: 'k3f9', key: 'name', mine: 'Acme Mine' }]);
+    expect(ipad.engine.getStatus().conflicts).toEqual([path]);
+
+    await ipad.engine.resolveCellConflict(path, 'k3f9', 'name', 'mine');
+    expect(await ipad.engine.cellConflicts(path)).toEqual([]);
+    expect(ipad.engine.getStatus().conflicts).toEqual([]);
+    await ipad.engine.sync();
+    expect(parseList(gh.files()[path]!).rows[0]!.name).toBe('Acme Mine');
+  });
+
   it('gives up after max retries instead of looping forever', async () => {
     const gh = seeded();
     const { client, store } = device(gh, 'ipad');

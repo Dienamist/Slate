@@ -1,7 +1,12 @@
 import { GitHubError, OfflineError, type GitHubClient, type TreeChange } from './github';
 import { mergeFile } from './merge';
 import { isPending, type FileRecord, type SyncStore } from './store';
+import { parseList, serializeList } from '../formats/list';
 import { hasConflictMarkers } from './text-merge';
+
+function hasConflict(r: FileRecord): boolean {
+  return r.local !== null && (hasConflictMarkers(r.local) || (r.cellConflicts?.length ?? 0) > 0);
+}
 
 /** Only plain-text data files are synced; anything else in the repo is ignored. */
 export const SYNCED_FILE = /\.(md|markdown|ya?ml|json|txt|csv)$/i;
@@ -122,6 +127,43 @@ export class SyncEngine {
     return next;
   }
 
+  /** List cells where a concurrent remote edit won; `mine` is the value that lost (SPEC §4.4). */
+  async cellConflicts(path: string): Promise<Array<{ row: string; key: string; mine: string }>> {
+    return (await this.store.get(path))?.cellConflicts ?? [];
+  }
+
+  /**
+   * Settle a list cell conflict. "theirs" just clears the chip; "mine" writes the losing value
+   * back into the cell (a normal local edit that syncs like any other).
+   */
+  async resolveCellConflict(path: string, row: string, key: string, keep: 'mine' | 'theirs'): Promise<void> {
+    validatePath(path);
+    let changed = false;
+    await this.serial(async () => {
+      const rec = await this.store.get(path);
+      const list = rec?.cellConflicts ?? [];
+      const hit = list.find((c) => c.row === row && c.key === key);
+      if (!rec || !hit) return;
+      const rest = list.filter((c) => c !== hit);
+      const next: FileRecord = { ...rec };
+      if (rest.length) next.cellConflicts = rest;
+      else delete next.cellConflicts;
+      if (keep === 'mine' && rec.local !== null) {
+        const doc = parseList(rec.local);
+        const target = doc.rows.find((r) => r.id === row);
+        if (target && key in target && target[key] !== hit.mine) {
+          target[key] = hit.mine;
+          next.local = serializeList(doc);
+          next.edits += 1;
+        }
+      }
+      await this.store.put(next);
+      changed = true;
+      await this.refreshStatus();
+    });
+    if (changed) this.emitChange([path]);
+  }
+
   onStatus(fn: Listener): () => void {
     this.listeners.add(fn);
     fn(this.status);
@@ -226,7 +268,10 @@ export class SyncEngine {
   private mergeRecord(rec: FileRecord, theirs: string, sha: string): FileRecord {
     if (!isPending(rec)) return { ...rec, base: theirs, baseSha: sha, local: theirs };
     const merged = mergeFile(rec.path, rec.base, rec.local, theirs);
-    const cellConflicts = [...(rec.cellConflicts ?? []), ...(merged.cellConflicts ?? [])];
+    // One chip per cell: a newer losing value replaces an older one for the same cell.
+    const byCell = new Map<string, { row: string; key: string; mine: string }>();
+    for (const c of [...(rec.cellConflicts ?? []), ...(merged.cellConflicts ?? [])]) byCell.set(`${c.row}\u0000${c.key}`, c);
+    const cellConflicts = [...byCell.values()];
     return { ...rec, base: theirs, baseSha: sha, local: merged.text, ...(cellConflicts.length ? { cellConflicts } : {}) };
   }
 
@@ -327,7 +372,7 @@ export class SyncEngine {
   }
 
   private async conflictPaths(): Promise<string[]> {
-    return (await this.store.all()).filter((r) => r.local !== null && hasConflictMarkers(r.local)).map((r) => r.path);
+    return (await this.store.all()).filter(hasConflict).map((r) => r.path);
   }
 
   private async refreshStatus(): Promise<void> {
@@ -335,7 +380,7 @@ export class SyncEngine {
     const meta = await this.store.getMeta();
     this.setStatus({
       pending: all.filter(isPending).length,
-      conflicts: all.filter((r) => r.local !== null && hasConflictMarkers(r.local)).map((r) => r.path),
+      conflicts: all.filter(hasConflict).map((r) => r.path),
       lastPullAt: meta.lastPullAt,
       lastPushAt: meta.lastPushAt,
       rateRemaining: this.client.rateLimit?.remaining ?? null,

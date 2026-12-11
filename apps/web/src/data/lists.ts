@@ -1,7 +1,7 @@
 import { newRowId, parseList, serializeList, type ListDoc, type Row } from '@slate/core';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useFile } from './hooks';
-import { useSession, writeFile } from './session';
+import { updateFile, useSession } from './session';
 
 /**
  * The list mutation API. The grid, quick-add and (later) the AI ops executor all go through
@@ -19,16 +19,54 @@ export function useList(path: string): { doc: ListDoc | null; error: string | nu
   }, [content, loading]);
 }
 
+/**
+ * Atomic read-modify-write through the engine (serialized with pulls), so a pull that lands
+ * between reading and writing can never be overwritten by a stale copy.
+ */
 async function mutate(path: string, fn: (doc: ListDoc) => void): Promise<ListDoc> {
+  let doc: ListDoc | null = null;
+  await updateFile(path, (text) => {
+    if (text === null) throw new Error(`${path} does not exist`);
+    const d = parseList(text);
+    fn(d);
+    doc = d;
+    const out = serializeList(d);
+    return out === text ? text : out;
+  });
+  if (!doc) throw new Error(`${path} could not be read`);
+  return doc;
+}
+
+export interface CellConflictInfo {
+  row: string;
+  key: string;
+  mine: string;
+}
+
+/** Cells where a concurrent edit from another device won (SPEC §4.4). Re-reads on any change. */
+export function useCellConflicts(path: string): CellConflictInfo[] {
+  const engine = useSession((s) => s.engine);
+  const revision = useSession((s) => s.revision);
+  const [list, setList] = useState<CellConflictInfo[]>([]);
+  useEffect(() => {
+    let live = true;
+    if (!engine) {
+      setList([]);
+      return;
+    }
+    engine.cellConflicts(path).then((c) => live && setList(c));
+    return () => {
+      live = false;
+    };
+  }, [engine, path, revision]);
+  return list;
+}
+
+export async function resolveCellConflict(path: string, row: string, key: string, keep: 'mine' | 'theirs'): Promise<void> {
   const engine = useSession.getState().engine;
   if (!engine) throw new Error('Slate is locked.');
-  const text = await engine.read(path);
-  if (text === null) throw new Error(`${path} does not exist`);
-  const doc = parseList(text);
-  fn(doc);
-  const out = serializeList(doc);
-  if (out !== text) await writeFile(path, out);
-  return doc;
+  await engine.resolveCellConflict(path, row, key, keep);
+  window.dispatchEvent(new CustomEvent('slate:local-write'));
 }
 
 export function addRow(path: string, values: Record<string, string>, index?: number): Promise<string> {

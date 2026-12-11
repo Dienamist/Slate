@@ -41,7 +41,22 @@
 - [x] SIGNAL format + merge, schedule (05:00 boundary, quiet hours, gate nag, ladder) — lead, fake-clock tests
 - [x] List format (canonical table, property-tested round-trip) + row/cell merge — lead
 - [x] SIGNAL hooks, in-app nag loop, list mutation API — lead
-- [ ] WP-06 Today / gate / stand · WP-07 grid + Business/School/Tasks (in progress)
+- [x] WP-06 Today / gate / stand (DeepSeek flash, reviewed; lead fixed stale nag + timeline clipping)
+- [x] WP-07 grid + Business/School/Tasks (DeepSeek v4-pro, reviewed). Lead fixes on review:
+  - **Security:** URL cells rendered `href` straight from synced data (`javascript:` would run). Now `safeHref` allows http/https/mailto only, with tests.
+  - **Race:** list mutations read then wrote in two steps, so a pull in between could be lost. Now atomic through `engine.update`.
+  - **§4.4 cell conflicts:** engine keeps the losing value; the grid shows an ink `!` chip. Tap → "Changed on another device. Yours was …" → Keep mine / close = keep theirs. Status line counts them. Two-device test added.
+- [x] E2E (Chromium, iPad viewport): onboard → gate → SIGNAL commit; note edit + inbox capture sync. Review screenshots for all sections.
+
+## Demo script (Phases 0–3)
+1. Open the app on the iPad in Safari, then Share → Add to Home Screen.
+2. Onboarding: paste the `slate-notes` PAT, choose a 4+ digit passcode, name the device `ipad`.
+3. After 05:00 the SIGNAL gate appears. Type 3 items → SET SIGNAL. Check github.com/Dienamist/slate-notes: one commit `slate: 1 edit in signal/… [ipad]`.
+4. Today: tick an item; the timeline shows due tasks/deadlines.
+5. Tasks → quick add `call the printer tmrw 5pm #business !1` → row appears with due, area, priority.
+6. Business → Clients: add a row, edit cells, paste a block from Numbers/Excel, sort/filter/save a view.
+7. Notes: open Welcome, type, airplane mode, type more, reconnect → one commit.
+8. Turn on Stand mode from the corner button for the e-paper dashboard.
 
 ## Deviations / notes
 - Tests use an HTTP-level fake GitHub (`packages/core/src/sync/testing/fake-github.ts`) instead of MSW: same coverage, no extra dependency.

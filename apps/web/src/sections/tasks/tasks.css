@@ -1,0 +1,45 @@
+/* TASKS section. Design law: no shadows, gradients, blur, transitions or red. */
+
+.ls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ls-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ls-empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.ls-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.ls-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+}
+
+.ls-chip--title {
+  background: var(--ink);
+  color: var(--paper);
+}

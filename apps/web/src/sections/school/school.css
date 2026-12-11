@@ -1,0 +1,98 @@
+/* SCHOOL section. Design law: no shadows, gradients, blur, transitions or red. */
+
+.ls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ls-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ls-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ls-empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.ls-grades {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ls-gpa {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.ls-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.ls-grade-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.ls-grade-pct {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+
+.ls-grade-letter {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--ink-2);
+}
+
+.ls-grade-credits {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.ls-ungraded {
+  margin-top: var(--space-3);
+}
+
+.ls-ungraded__head {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.ls-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ls-list__item {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--ink-3);
+}
+
+.ls-list__item:last-child {
+  border-bottom: 0;
+}

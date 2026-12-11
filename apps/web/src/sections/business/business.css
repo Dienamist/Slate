@@ -1,0 +1,81 @@
+/* BUSINESS section. Design law: no shadows, gradients, blur, transitions or red. */
+
+.ls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ls-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.ls-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ls-empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.ls-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ls-fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ls-fields__row {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--ink-3);
+}
+
+.ls-fields__row:last-child {
+  border-bottom: 0;
+}
+
+.ls-fields__row dt {
+  flex: none;
+  width: 40%;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.ls-fields__row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ls-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ls-list__item {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--ink-3);
+}
+
+.ls-list__item:last-child {
+  border-bottom: 0;
+}

@@ -1,0 +1,414 @@
+/* Grid (WP-07). Design law: no shadows, gradients, blur, transitions or red.
+   Colours only through Paper Kit variables, 44px rows (36px with a fine pointer). */
+
+.gr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.gr .pk-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ── toolbar ─────────────────────────────────────────────────────────────── */
+
+.gr-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gr-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gr-field__label {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.gr-select {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.gr-file {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.gr-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip: rect(0 0 0 0);
+  overflow: hidden;
+}
+
+/* ── scroll area and rows ────────────────────────────────────────────────── */
+
+.gr-scroll {
+  overflow: auto;
+  max-height: min(68vh, 720px);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  background: var(--paper);
+}
+
+.gr-scroll:focus-visible {
+  outline: var(--border) solid var(--ink);
+  outline-offset: calc(-1 * var(--border));
+}
+
+.gr-inner {
+  position: relative;
+}
+
+.gr-row {
+  display: flex;
+  min-width: 0;
+}
+
+.gr-row--head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+}
+
+.gr-row--foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-top: var(--border) solid var(--rule);
+}
+
+.gr-row--group {
+  background: var(--paper);
+}
+
+.gr-group {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom: 1px solid var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ── cells ───────────────────────────────────────────────────────────────── */
+
+.gr-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border-right: 1px solid var(--ink-3);
+  border-bottom: 1px solid var(--ink-3);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (pointer: fine) {
+  .gr-cell {
+    min-height: 36px;
+  }
+}
+
+.gr-cell--right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.gr-cell--head {
+  background: var(--paper);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  gap: var(--space-2);
+}
+
+.gr-cell__head {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-cell__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+
+.gr-cell--pinned {
+  z-index: 2;
+}
+
+.gr-cell--selected {
+  outline: 1px solid var(--ink-2);
+  outline-offset: -1px;
+}
+
+.gr-cell--active {
+  outline: var(--border) solid var(--ink);
+  outline-offset: calc(-1 * var(--border));
+  z-index: 1;
+}
+
+.gr-cell:has(.gr-editor) {
+  overflow: visible;
+  z-index: 30;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.gr-cell__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .gr-cell:hover .gr-cell__text,
+  .gr-cell:hover > .gr-link {
+    text-decoration: underline 1px dotted;
+    text-underline-offset: 3px;
+  }
+}
+
+.gr-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-check {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: var(--border) solid var(--ink);
+  background: var(--paper);
+  flex: none;
+}
+
+.gr-check--on {
+  background: var(--ink);
+}
+
+/* ── editors ─────────────────────────────────────────────────────────────── */
+
+.gr-editor {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--paper);
+  border: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  outline: none;
+}
+
+.gr-editor--select,
+.gr-editor--date,
+.gr-editor--datetime {
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--space-2);
+}
+
+.gr-editor--select .pk-select,
+.gr-editor--date .pk-datepicker,
+.gr-editor--datetime .pk-datepicker {
+  width: 100%;
+}
+
+.gr-editor--select .pk-select__control {
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+.gr-editor--multi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  min-width: 200px;
+}
+
+.gr-editor--multi .pk-checkbox {
+  min-height: 0;
+  color: var(--paper);
+}
+
+.gr-editor--multi .pk-checkbox__box {
+  border-color: var(--paper);
+}
+
+.gr-editor--datetime {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gr-editor--time {
+  width: 5ch;
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  padding: var(--space-1) var(--space-2);
+}
+
+/* ── new-row line ────────────────────────────────────────────────────────── */
+
+.gr-row--new {
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  overflow: hidden;
+}
+
+.gr-cell--new {
+  background: var(--paper);
+}
+
+.gr-new-input,
+.gr-select--new {
+  width: 100%;
+  min-height: 0;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  outline: none;
+}
+
+.gr-select--new {
+  appearance: none;
+}
+
+.gr-cell--new .pk-checkbox {
+  min-height: 0;
+}
+
+/* ── menus and sheets ────────────────────────────────────────────────────── */
+
+.gr-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gr-menu__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.gr-hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.gr-rowmenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Conflict chip (SPEC §4.4): remote won, the losing value is one tap away. Ink, not red. */
+.gr-chip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  line-height: 24px;
+  text-align: center;
+}
+
+.gr-chip::after {
+  /* invisible hit area so the target is 44px */
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--tap);
+  height: var(--tap);
+}
+
+.gr-cell:has(.gr-chip) {
+  padding-right: calc(var(--space-3) + 24px);
+}
