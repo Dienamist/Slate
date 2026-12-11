@@ -9,3 +9,4 @@ apps/web/test-results/
 apps/web/playwright-report/
 .wrangler/
 .DS_Store
+__pycache__/

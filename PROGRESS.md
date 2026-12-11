@@ -1,6 +1,6 @@
 # PROGRESS
 
-## Current phase: 0–3 build-out (owner asked for usable-today speed; phases pipelined, each still test-gated)
+## Current phase: 4 — Omarchy plugin (owner moved it ahead of the relay; Phases 5 relay and 6 AI deferred by owner)
 
 ## Kickoff answers (2026-12-11)
 | # | Question | Answer |
@@ -56,6 +56,52 @@
 - [x] WP-09 (DeepSeek flash, reviewed): theme option **Omarchy** follows `.slate/theme.json`; colours strictly validated before reaching CSS.
 - Deviation from SPEC §6: pixel display font removed and multiple palettes added at the owner's request.
 
+## Phase 4 log (Omarchy plugin, lead-owned)
+Verified on 2026-12-11 against `omacom/omarchy` branch `quattro` (4.0.0.alpha), by reading the source. plugins.omarchy.org could not be fetched from here.
+- Plugins live in `~/.config/omarchy/plugins/<id>/`, each with a `manifest.json`. The required fields are `schemaVersion: 1`, `id`, `name`, `version`, `kinds` and `entryPoints`, plus `barWidget.defaultSection`. Symlinks are not allowed, and the `omarchy.*` ids are reserved. `omarchy-plugin-validate` enforces all of this.
+- Reloading:
+  - `omarchy-shell shell rescanPlugins` adds or drops plugins in place.
+  - Changed QML only loads after `reloadPlugins`, which clears the component cache and closes open panels.
+  - `omarchy-shell shell summon <id> '{}'` opens a plugin's panel.
+- `omarchy plugin add` needs the manifest at the repo root, which is why `slate install` exists.
+- The theme lives in `~/.local/state/omarchy/current/theme/colors.toml`. Its keys are `background`, `foreground`, `bright_foreground`, `dark_foreground`, `muted`, `accent` and `red`.
+- The QML copies the built-in weather and clock patterns: a `BarWidget` that loads a `Panel` with a `KeyboardPanel`, built from the `qs.Ui` parts (`Button`, `TextField`, `PanelSeparator`). It passes `qmllint` with the same warnings as the built-ins.
+
+What was built:
+- [x] `omarchy/plugin/bin/slate`: a Python 3 helper that uses only the standard library.
+  - It does every read and write with GitHub conditional requests, so an unchanged repo costs one free 304.
+  - It writes with a sha check and retries on conflict. `set` never overwrites a SIGNAL set on another device.
+  - It sends the nag ladder as desktop notifications and respects quiet hours.
+  - It syncs the theme to `.slate/theme.json`, but only writes when the palette changed.
+  - Its cache is private (mode 600).
+- [x] **Self-update.** Every 6 hours, `tick` starts `slate update` in the background. `update` takes these steps:
+  1. Fetches `main` into a sparse clone.
+  2. Validates the new copy.
+  3. Keeps the previous copy.
+  4. Swaps the new copy in.
+  5. Reloads the shell only when the QML changed.
+
+  The owner never reinstalls.
+- [x] `BarWidget.qml` and `Panel.qml`:
+  - The bar shows `SIGNAL ■□□` plus a sync dot. It turns red for the gate, or after 13:00 with items open.
+  - The panel offers tick-to-done, the gate (three fields, or skip with a reason), capture to the inbox, the next 3 deadlines, and OPEN SLATE.
+  - It opens by itself at nag level 3 or while the gate is open.
+- [x] Tests:
+  - 16 Python tests (`pnpm test:omarchy`, which runs in `pnpm check` and CI), against an in-process fake GitHub and a local git origin. They cover the gate, set, done, a concurrent edit, the 304 cost, capture, theme sync, offline, quiet hours, setup, file permissions, the update and reload choice, the manifest rules, and the panel/tick field contract.
+  - `omarchy/format.test.ts` checks that the Python SIGNAL format matches the TypeScript one byte for byte.
+- [ ] Not yet:
+  - The full-screen `overlay` gate and level-3 screen (§7.1/§7.2). The panel does this job for now.
+  - The mic button (Phase 7).
+  - Relay presence routing (Phase 5, deferred).
+
+## Demo script (Phase 4, on the Omarchy machine)
+1. `curl -fsSL https://raw.githubusercontent.com/Dienamist/Slate/main/omarchy/plugin/bin/slate -o /tmp/slate-install && python3 /tmp/slate-install install`. Enter `Dienamist`, `slate-notes`, the device name `omarchy`, and the token.
+2. The bar shows `SIGNAL ?` in red, or today's squares if the iPad already set them. Click it to open the panel.
+3. Tick an item. Within a minute the iPad shows it done.
+4. Type in the capture line and press Enter. A new line appears in `inbox/<today>.md`.
+5. Switch the Omarchy theme. In Slate, choose Settings → Appearance → Omarchy, and the app follows the theme.
+6. Updates arrive by themselves. To check now, run `slate update`.
+
 ## Demo script (Phases 0–3)
 1. Open the app on the iPad in Safari, then Share → Add to Home Screen.
 2. Onboarding: paste the `slate-notes` PAT, choose a 4+ digit passcode, name the device `ipad`.
@@ -67,12 +113,14 @@
 8. Turn on Stand mode from the corner button for the e-paper dashboard.
 
 ## Deviations / notes
+- **Omarchy plugin (§10):**
+  - Writes go through a Python helper, not a bundled JS module. A test keeps its SIGNAL format byte-identical to `packages/core`.
+  - It ships from this repo through its own self-updater, not a `slate-omarchy` subtree repo with `omarchy plugin add`. That means one repo, no publish step, and updates with no action from the owner.
+  - It is one `bar-widget` kind; its panel's timer does the `service` work.
 - Tests use an HTTP-level fake GitHub (`packages/core/src/sync/testing/fake-github.ts`) instead of MSW: same coverage, no extra dependency.
 - Spec example `Thu 11 Dec 2026` is a Friday; the app writes the correct weekday.
 - Initial JS is 147 KB gz (budget 180): yaml + Dexie are the bulk. Lazy-load yaml in Phase 8 if headroom is needed. Notes chunk (CodeMirror) is 180 KB gz, lazy.
 - GitHub 304s: conditional requests made with an Authorization header and answered 304 do not count against the primary rate limit (GitHub REST docs, "Use conditional requests"). Debug panel in Settings shows remaining quota and request count.
 
 ## Blocked on owner
-- Enable Pages: repo Settings → Pages → Source: GitHub Actions (API is blocked from here).
-- Permission to merge `claude/busy-clarke-u1jue6` into `main` (Pages deploys from main).
-- A fine-grained PAT for `slate-notes` (Contents read/write) entered in the app's onboarding on each device.
+- Run the Phase 4 install command on the Omarchy machine. The QML could not be run here because there is no Hyprland.

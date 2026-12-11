@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "dienamist.slate",
+  "name": "Slate",
+  "version": "0.4.0",
+  "author": "Dienamist",
+  "description": "Today's SIGNAL in the bar, with capture and deadlines. Updates itself from github.com/Dienamist/Slate.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Slate",
+    "description": "SIGNAL ■□□ with a panel to tick items, capture and see deadlines",
+    "category": "Info",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

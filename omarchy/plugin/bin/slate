@@ -1,0 +1,1106 @@
+#!/usr/bin/env python3
+"""slate — the Omarchy side of Slate.
+
+One stdlib-only script that the bar widget calls. It reads and writes the private notes repo
+through the GitHub REST API, runs the SIGNAL nag ladder, syncs the Omarchy theme into the repo,
+and keeps the plugin itself up to date.
+
+  slate tick            JSON status for the bar (pull, nag, theme sync, background self-update)
+  slate done <id>       toggle a SIGNAL item
+  slate set <a> <b> <c> set today's SIGNAL
+  slate skip <reason>   skip today's SIGNAL
+  slate capture <text>  append to today's inbox
+  slate open            open the Slate web app
+  slate update          update the plugin now
+  slate install         install the plugin from a source checkout and enable it
+  slate setup           store the repo + token (~/.config/slate/credentials.json, mode 600)
+  slate theme-sync      push the current Omarchy palette to .slate/theme.json now
+
+The token is never printed, logged or put in a URL.
+"""
+
+from __future__ import annotations
+
+import base64
+import fcntl
+import getpass
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+PLUGIN_ID = "dienamist.slate"
+HOME = Path.home()
+CONF_DIR = Path(os.environ.get("SLATE_CONFIG_DIR", HOME / ".config/slate"))
+CRED_FILE = CONF_DIR / "credentials.json"
+STATE_DIR = Path(os.environ.get("SLATE_STATE_DIR", HOME / ".local/state/slate"))
+STATE_FILE = STATE_DIR / "state.json"
+DATA_DIR = Path(os.environ.get("SLATE_DATA_DIR", HOME / ".local/share/slate"))
+SRC_DIR = Path(os.environ.get("SLATE_SRC", DATA_DIR / "src"))
+PLUGINS_DIR = Path(os.environ.get("SLATE_PLUGINS_DIR", HOME / ".config/omarchy/plugins"))
+API = os.environ.get("SLATE_API", "https://api.github.com").rstrip("/")
+SOURCE_URL = os.environ.get("SLATE_SOURCE", "https://github.com/Dienamist/Slate.git")
+SOURCE_BRANCH = os.environ.get("SLATE_SOURCE_BRANCH", "main")
+APP_URL = "https://dienamist.github.io/Slate/"
+UPDATE_EVERY_S = 6 * 3600
+
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]  # Python weekday() order
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+PAPER = {"paper": "#ebe7de", "ink": "#26241f", "ink2": "#57534b", "ink3": "#9c978c", "signal": "#a8322a"}
+
+
+class Offline(Exception):
+    pass
+
+
+class GHError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(f"GitHub {status}: {message}")
+        self.status = status
+
+
+# ── small utils ───────────────────────────────────────────────────────────────
+
+
+def write_private(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
+
+
+def load_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def to_min(hhmm: str) -> int:
+    h, _, m = hhmm.partition(":")
+    return int(h or 0) * 60 + int(m or 0)
+
+
+def in_range(hhmm: str, start: str, end: str) -> bool:
+    t, s, e = to_min(hhmm), to_min(start), to_min(end)
+    if s == e:
+        return False
+    return s <= t < e if s < e else (t >= s or t < e)
+
+
+def which(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def run_quiet(args: list[str]) -> int:
+    try:
+        return subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
+    except (OSError, subprocess.SubprocessError):
+        return 1
+
+
+# ── config (.slate/config.yml, the few keys the plugin needs) ─────────────────
+
+DEFAULT_CONFIG = {
+    "time_zone": "Asia/Karachi",
+    "day_start": "05:00",
+    "day_end": "23:30",
+    "quiet_hours": ["00:30", "05:00"],
+    "gate_every": 10,
+    "ladder": [{"until": "13:00", "every": 90, "level": 1}, {"until": "18:00", "every": 45, "level": 2}, {"until": "23:30", "every": 20, "level": 3}],
+}
+
+
+def parse_config(text: str | None) -> dict:
+    cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+    if not text:
+        return cfg
+
+    def scalar(key: str) -> str | None:
+        m = re.search(rf"^\s*{key}:\s*\"?([^\"#\n]+?)\"?\s*(?:#.*)?$", text, re.M)
+        return m.group(1).strip() if m else None
+
+    tz = scalar("time_zone")
+    if tz:
+        try:
+            ZoneInfo(tz)
+            cfg["time_zone"] = tz
+        except Exception:  # noqa: BLE001 - unknown zone: keep the default
+            pass
+    for key, name in (("day_start", "day_start"), ("day_end", "day_end")):
+        v = scalar(key)
+        if v and re.fullmatch(r"\d{2}:\d{2}", v):
+            cfg[name] = v
+    m = re.search(r"quiet_hours:\s*\[\s*\"?(\d{2}:\d{2})\"?\s*,\s*\"?(\d{2}:\d{2})\"?\s*\]", text)
+    if m:
+        cfg["quiet_hours"] = [m.group(1), m.group(2)]
+    v = scalar("gate_unset_nag_every_min")
+    if v and v.isdigit():
+        cfg["gate_every"] = int(v)
+    steps = re.findall(r"\{\s*until:\s*\"?(\d{2}:\d{2})\"?\s*,\s*every_min:\s*(\d+)\s*,\s*level:\s*([123])\s*\}", text)
+    if steps:
+        cfg["ladder"] = [{"until": u, "every": int(e), "level": int(lv)} for u, e, lv in steps]
+    return cfg
+
+
+# ── SIGNAL file (mirrors packages/core/src/formats/signal.ts byte for byte) ──
+
+ITEM = re.compile(r"^- \[( |x|X)\] (?:\*\*S\d+\*\* )?(.*?)\s*<!--(.*?)-->\s*$")
+ITEM_NO_META = re.compile(r"^- \[( |x|X)\] (?:\*\*S\d+\*\* )?(.*?)\s*$")
+FM_SAFE = re.compile(r"^[A-Za-z0-9_.:+-]+$")
+
+
+def js_json(v: str) -> str:
+    """JSON.stringify for a string."""
+    return json.dumps(v, ensure_ascii=False)
+
+
+def fm_value(v: str | None) -> str:
+    if v is None:
+        return "null"
+    return v if FM_SAFE.match(v) and not re.match(r"^(null|true|false|~)$", v, re.I) else js_json(v)
+
+
+def read_fm_value(raw: str) -> str | None:
+    v = re.sub(r"\s+#.*$", "", raw).strip()
+    if v in ("", "null", "~"):
+        return None
+    if v.startswith('"'):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v[1:-1]
+    if v.startswith("'") and v.endswith("'"):
+        return v[1:-1].replace("''", "'")
+    return v
+
+
+def signal_path(date: str) -> str:
+    return f"signal/{date[:4]}/{date}.md"
+
+
+def signal_heading(date: str) -> str:
+    d = datetime.strptime(date, "%Y-%m-%d")
+    return f"# SIGNAL — {DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def parse_signal(text: str, fallback_date: str = "") -> dict:
+    day = {"date": fallback_date, "setAt": None, "setOn": None, "status": "open", "skipReason": None, "items": []}
+    lines = re.split(r"\r?\n", text)
+    i = 0
+    if lines and lines[0] == "---":
+        i = 1
+        while i < len(lines) and lines[i] != "---":
+            m = re.match(r"^([a-z_]+):\s*(.*)$", lines[i])
+            if m:
+                v = read_fm_value(m.group(2))
+                k = m.group(1)
+                if k == "date" and v:
+                    day["date"] = v
+                elif k == "set_at":
+                    day["setAt"] = v
+                elif k == "set_on":
+                    day["setOn"] = v
+                elif k == "status" and v in ("open", "done", "skipped"):
+                    day["status"] = v
+                elif k == "skip_reason":
+                    day["skipReason"] = v
+            i += 1
+        i += 1
+    used: set[str] = set()
+    for line in lines[i:]:
+        m = ITEM.match(line) or ITEM_NO_META.match(line)
+        if not m:
+            continue
+        meta = m.group(3) if m.re is ITEM else None
+        mid = re.search(r"\bid:(\S+)", meta).group(1) if meta and re.search(r"\bid:(\S+)", meta) else None
+        done_at = None
+        proof = None
+        if meta:
+            dm = re.search(r"\bdone_at:(\S*)", meta)
+            done_at = (dm.group(1) or None) if dm else None
+            pm = re.search(r'\bproof:("(?:[^"\\]|\\.)*")', meta)
+            if pm:
+                try:
+                    proof = json.loads(pm.group(1))
+                except ValueError:
+                    proof = pm.group(1)[1:-1]
+        iid = mid or f"s{len(day['items']) + 1}"
+        while iid in used:
+            iid += "x"
+        used.add(iid)
+        done = m.group(1) != " "
+        day["items"].append({"id": iid, "text": m.group(2).strip(), "done": done, "doneAt": done_at if done else None, "proof": proof})
+    return day
+
+
+def derive_status(day: dict) -> str:
+    if day["items"] and all(i["done"] for i in day["items"]):
+        return "done"
+    if day["status"] == "skipped":
+        return "skipped"
+    return "open"
+
+
+def serialize_signal(day: dict) -> str:
+    fm = [
+        "---",
+        f"date: {day['date']}",
+        f"set_at: {fm_value(day['setAt'])}",
+        f"set_on: {fm_value(day['setOn'])}",
+        f"status: {day['status']}",
+        f"skip_reason: {fm_value(day['skipReason'])}",
+        "---",
+        signal_heading(day["date"]),
+        "",
+    ]
+    items = []
+    for n, it in enumerate(day["items"]):
+        text = re.sub(r"\r?\n", " ", it["text"])
+        text = re.sub(r"<!--|-->", "", text)
+        meta = [f"id:{it['id']}", f"done_at:{it['doneAt'] if it['done'] and it.get('doneAt') else ''}"]
+        if it.get("proof"):
+            meta.append(f"proof:{js_json(it['proof'])}")
+        items.append(f"- [{'x' if it['done'] else ' '}] **S{n + 1}** {text}  <!-- {' '.join(meta)} -->")
+    return "\n".join(fm + items) + "\n"
+
+
+# ── lists (read-only: next deadlines) ────────────────────────────────────────
+
+
+def split_row(line: str) -> list[str]:
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith("\\|"):
+        s = s[:-1]
+    cells, cur, i = [], "", 0
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] == "|":
+            cur += "|"
+            i += 2
+            continue
+        if s[i] == "|":
+            cells.append(cur)
+            cur = ""
+        else:
+            cur += s[i]
+        i += 1
+    cells.append(cur)
+    return [c.strip().replace("<br>", "\n") for c in cells]
+
+
+def parse_rows(text: str | None) -> list[dict]:
+    if not text:
+        return []
+    lines = text.split("\n")
+    start = 0
+    if lines and lines[0].strip() == "---":
+        for j in range(1, len(lines)):
+            if lines[j].strip() == "---":
+                start = j + 1
+                break
+    table = [line for line in lines[start:] if line.strip().startswith("|")]
+    if len(table) < 2:
+        return []
+    keys = split_row(table[0])
+    return [dict(zip(keys, split_row(line))) for line in table[2:]]
+
+
+def due_label(due: str) -> str:
+    try:
+        d = datetime.strptime(due[:10], "%Y-%m-%d")
+    except ValueError:
+        return due
+    label = f"{DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
+    return f"{label} {due[11:16]}" if len(due) >= 16 else label
+
+
+def upcoming(tasks: str | None, deadlines: str | None, today: str, limit: int = 3) -> list[dict]:
+    out = []
+    for r in parse_rows(tasks):
+        if r.get("due") and r.get("status") != "Done" and r.get("title"):
+            out.append({"title": r["title"], "due": r["due"], "kind": "task"})
+    for r in parse_rows(deadlines):
+        if r.get("due") and r.get("status") in ("Todo", "Doing", "") and r.get("title"):
+            out.append({"title": r["title"], "due": r["due"], "kind": "deadline"})
+    out.sort(key=lambda x: x["due"])
+    for x in out:
+        x["label"] = due_label(x["due"])
+        x["overdue"] = x["due"][:10] < today
+    return out[:limit]
+
+
+# ── time ──────────────────────────────────────────────────────────────────────
+
+
+def now_in(cfg: dict) -> datetime:
+    fixed = os.environ.get("SLATE_NOW")  # tests only
+    tz = ZoneInfo(cfg["time_zone"])
+    if fixed:
+        return datetime.fromisoformat(fixed).astimezone(tz)
+    return datetime.now(tz)
+
+
+def signal_date(now: datetime, cfg: dict) -> str:
+    d = now.date()
+    if to_min(now.strftime("%H:%M")) < to_min(cfg["day_start"]):
+        d = d - timedelta(days=1)
+    return d.isoformat()
+
+
+def iso_local(now: datetime) -> str:
+    return now.replace(microsecond=0).isoformat()
+
+
+# ── nag ladder (mirrors packages/core/src/schedule.ts nagDue) ─────────────────
+
+LINES = ["{S} still open: {T}", "{S}: {T}. Still waiting.", "Open — {S}: {T}", "{S} hasn't moved: {T}"]
+
+
+def needs_gate(day: dict | None) -> bool:
+    return day is None or (not day["items"] and day["status"] != "skipped")
+
+
+def nag_due(now: datetime, cfg: dict, day: dict | None, last_nag_at: float | None, seq: int) -> dict | None:
+    hhmm = now.strftime("%H:%M")
+    if in_range(hhmm, cfg["quiet_hours"][0], cfg["quiet_hours"][1]):
+        return None
+    since = float("inf") if last_nag_at is None else (now.timestamp() - last_nag_at) / 60
+    if to_min(hhmm) >= to_min(cfg["day_end"]) or to_min(hhmm) < to_min(cfg["day_start"]):
+        return None
+    if needs_gate(day):
+        if since < cfg["gate_every"]:
+            return None
+        return {"level": 1, "message": "SIGNAL not set. Name three things that move the needle today.", "itemId": None, "gate": True}
+    if not day or day["status"] != "open":
+        return None
+    open_i = next((i for i, it in enumerate(day["items"]) if not it["done"]), -1)
+    if open_i < 0:
+        return None
+    step = next((s for s in cfg["ladder"] if to_min(hhmm) < to_min(s["until"])), None)
+    if not step or since < step["every"]:
+        return None
+    item = day["items"][open_i]
+    mins = max(0, to_min(cfg["day_end"]) - to_min(hhmm))
+    left = f"{mins // 60}h {mins % 60}m left" if mins // 60 else f"{mins % 60}m left"
+    line = LINES[seq % len(LINES)].replace("{S}", f"S{open_i + 1}").replace("{T}", item["text"])
+    return {"level": step["level"], "message": f"{line} · {left}", "itemId": item["id"], "gate": False}
+
+
+# ── GitHub ────────────────────────────────────────────────────────────────────
+
+
+class GitHub:
+    def __init__(self, cred: dict):
+        self.owner = cred["owner"]
+        self.repo = cred["repo"]
+        self.branch = cred.get("branch") or "main"
+        self._token = cred["token"]
+
+    def req(self, method: str, path: str, body: dict | None = None, etag: str | None = None):
+        url = f"{API}/repos/{urllib.parse.quote(self.owner)}/{urllib.parse.quote(self.repo)}{path}"
+        headers = {
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "slate-omarchy",
+        }
+        if etag:
+            headers["If-None-Match"] = etag
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=20) as res:
+                raw = res.read()
+                return res.status, (json.loads(raw) if raw else None), dict(res.headers)
+        except urllib.error.HTTPError as e:
+            raw = e.read() or b""
+            try:
+                payload = json.loads(raw) if raw else None
+            except ValueError:
+                payload = None
+            return e.code, payload, dict(e.headers or {})
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            raise Offline(str(getattr(e, "reason", e))) from None
+
+    def contents_path(self, path: str) -> str:
+        return "/contents/" + urllib.parse.quote(path)
+
+
+def decode_content(payload: dict) -> str:
+    return base64.b64decode(payload.get("content", "")).decode("utf-8")
+
+
+class Repo:
+    """Cached reads (conditional requests: unchanged = free 304) and retried single-file commits."""
+
+    def __init__(self, gh: GitHub, state: dict, device: str):
+        self.gh = gh
+        self.state = state
+        self.device = device
+        state.setdefault("files", {})
+
+    def refresh_head(self) -> bool:
+        st = self.state
+        status, j, h = self.gh.req("GET", f"/git/ref/heads/{urllib.parse.quote(self.gh.branch)}", etag=st.get("etag"))
+        if status == 304:
+            return False
+        if status != 200 or not j:
+            raise GHError(status, (j or {}).get("message", "cannot read branch"))
+        head = j["object"]["sha"]
+        changed = head != st.get("head")
+        st["head"] = head
+        st["etag"] = h.get("ETag") or h.get("Etag")
+        return changed
+
+    def read(self, paths: list[str]) -> dict[str, str | None]:
+        changed = self.refresh_head()
+        files = self.state["files"]
+        for p in paths:
+            ent = files.get(p)
+            if ent is not None and not changed:
+                continue
+            ref = urllib.parse.quote(self.state.get("head") or self.gh.branch)
+            status, j, h = self.gh.req("GET", f"{self.gh.contents_path(p)}?ref={ref}", etag=(ent or {}).get("etag"))
+            if status == 304 and ent is not None:
+                continue
+            if status == 404:
+                files[p] = {"text": None, "sha": None, "etag": None}
+            elif status == 200 and isinstance(j, dict):
+                files[p] = {"text": decode_content(j), "sha": j.get("sha"), "etag": h.get("ETag") or h.get("Etag")}
+            else:
+                raise GHError(status, (j or {}).get("message", f"cannot read {p}") if isinstance(j, dict) else f"cannot read {p}")
+        # Drop cached files we no longer look at (yesterday's signal etc.).
+        for p in list(files):
+            if p not in paths:
+                del files[p]
+        return {p: files.get(p, {}).get("text") for p in paths}
+
+    def write(self, path: str, fn, attempts: int = 5) -> str | None:
+        """Read-modify-write one file as one commit. Retries when another device committed first."""
+        delay = 0.4
+        for _ in range(attempts):
+            status, j, _h = self.gh.req("GET", f"{self.gh.contents_path(path)}?ref={urllib.parse.quote(self.gh.branch)}")
+            if status == 200 and isinstance(j, dict):
+                current, sha = decode_content(j), j.get("sha")
+            elif status == 404:
+                current, sha = None, None
+            else:
+                raise GHError(status, (j or {}).get("message", f"cannot read {path}") if isinstance(j, dict) else f"cannot read {path}")
+            nxt = fn(current)
+            if nxt is None or nxt == current:
+                return current
+            body = {
+                "message": f"slate: 1 edit in {path} [{self.device}]",
+                "content": base64.b64encode(nxt.encode("utf-8")).decode(),
+                "branch": self.gh.branch,
+            }
+            if sha:
+                body["sha"] = sha
+            status, j, _h = self.gh.req("PUT", self.gh.contents_path(path), body)
+            if status in (200, 201):
+                self.state["files"][path] = {"text": nxt, "sha": (j or {}).get("content", {}).get("sha"), "etag": None}
+                # Our own commit moved the head: remember it so the next read knows nothing else changed.
+                commit = (j or {}).get("commit", {}).get("sha")
+                if commit:
+                    self.state["head"] = commit
+                self.state["etag"] = None
+                return nxt
+            if status in (409, 422):
+                time.sleep(delay)
+                delay *= 2
+                continue
+            raise GHError(status, (j or {}).get("message", "write failed") if isinstance(j, dict) else "write failed")
+        raise GHError(409, f"{path} kept changing on another device; try again")
+
+
+# ── Omarchy theme → .slate/theme.json ─────────────────────────────────────────
+
+
+def norm_hex(v) -> str | None:
+    if not isinstance(v, str):
+        return None
+    s = v.strip().lower()
+    if s.startswith("0x"):
+        s = "#" + s[2:]
+    if not s.startswith("#"):
+        s = "#" + s
+    if re.fullmatch(r"#[0-9a-f]{8}", s):
+        s = s[:7]
+    if re.fullmatch(r"#[0-9a-f]{3}", s):
+        s = "#" + "".join(c * 2 for c in s[1:])
+    return s if re.fullmatch(r"#[0-9a-f]{6}", s) else None
+
+
+def _lum(h: str) -> float:
+    def ch(i: int) -> float:
+        v = int(h[1 + 2 * i : 3 + 2 * i], 16) / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * ch(0) + 0.7152 * ch(1) + 0.0722 * ch(2)
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = max(_lum(a), _lum(b)), min(_lum(a), _lum(b))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """t=0 → a, t=1 → b."""
+    out = "#"
+    for i in range(3):
+        x = int(a[1 + 2 * i : 3 + 2 * i], 16)
+        y = int(b[1 + 2 * i : 3 + 2 * i], 16)
+        out += f"{round(x + (y - x) * t):02x}"
+    return out
+
+
+def omarchy_theme_dirs() -> list[Path]:
+    env = os.environ.get("SLATE_OMARCHY_THEME_DIR")
+    if env:
+        return [Path(env)]
+    return [HOME / ".config/omarchy/current/theme", HOME / ".local/state/omarchy/current/theme"]
+
+
+def omarchy_palette() -> dict | None:
+    for d in omarchy_theme_dirs():
+        f = d / "colors.toml"
+        if not f.is_file():
+            continue
+        try:
+            c = tomllib.loads(f.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        name = None
+        for nf in (d.parent / "theme.name", HOME / ".local/state/omarchy/current/theme.name"):
+            try:
+                name = nf.read_text(encoding="utf-8").strip() or None
+                break
+            except OSError:
+                pass
+        name = name or d.resolve().name
+
+        def pick(*keys):
+            for k in keys:
+                h = norm_hex(c.get(k))
+                if h:
+                    return h
+            return None
+
+        bg = pick("background", "bg")
+        fg = pick("foreground", "fg")
+        if not bg or not fg:
+            continue
+        bright = pick("bright_foreground", "bright_fg")
+        ink = bright if bright and contrast(bright, bg) >= contrast(fg, bg) else fg
+        ink2 = fg if ink != fg else mix(ink, bg, 0.25)
+        ink3 = pick("dark_foreground", "dark_fg", "muted", "color8") or mix(ink, bg, 0.6)
+        red = pick("red", "color1") or PAPER["signal"]
+        light = c.get("mode") == "light" or (d / "light.mode").exists()
+        if contrast(ink, bg) < 4.5:  # not readable enough: keep Paper, use only the theme's red
+            pal = dict(PAPER, signal=red)
+            return {"source": "omarchy", "name": name, "dark": False, **pal}
+        if contrast(ink2, bg) < 3:
+            ink2 = mix(ink, bg, 0.2)
+        return {"source": "omarchy", "name": name, "dark": (not light) and _lum(bg) < 0.4, "paper": bg, "ink": ink, "ink2": ink2, "ink3": ink3, "signal": red}
+    return None
+
+
+def theme_json(pal: dict) -> str:
+    keys = ["source", "name", "dark", "paper", "ink", "ink2", "ink3", "signal"]
+    return json.dumps({k: pal[k] for k in keys}, indent=2) + "\n"
+
+
+def sync_theme(repo: Repo, remote_text: str | None) -> str | None:
+    pal = omarchy_palette()
+    if not pal:
+        return None
+    want = theme_json(pal)
+    try:
+        if remote_text is not None and json.loads(remote_text) == json.loads(want):
+            return pal["name"]
+    except ValueError:
+        pass
+    repo.write(".slate/theme.json", lambda _cur: want)
+    return pal["name"]
+
+
+# ── credentials / state ───────────────────────────────────────────────────────
+
+
+def load_cred() -> dict | None:
+    c = load_json(CRED_FILE, None)
+    if not isinstance(c, dict) or not c.get("token") or not c.get("owner") or not c.get("repo"):
+        return None
+    return c
+
+
+def load_state() -> dict:
+    s = load_json(STATE_FILE, {})
+    return s if isinstance(s, dict) else {}
+
+
+def save_state(s: dict) -> None:
+    write_private(STATE_FILE, json.dumps(s))
+
+
+def open_repo() -> tuple[Repo, dict, dict]:
+    cred = load_cred()
+    if not cred:
+        raise SystemExit(emit({"ok": False, "setup": True, "error": "Run `slate setup` in a terminal first."}, code=2))
+    state = load_state()
+    return Repo(GitHub(cred), state, cred.get("device") or "omarchy"), state, cred
+
+
+def emit(obj: dict, code: int = 0) -> int:
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+    return code
+
+
+# ── notifications ─────────────────────────────────────────────────────────────
+
+
+def notify(title: str, body: str, level: int) -> None:
+    urgency = "critical" if level >= 3 else "normal"
+    if which("omarchy-notification-send"):
+        run_quiet(["omarchy-notification-send", "-u", urgency, "--app-name", "Slate", title, body])
+    elif which("notify-send"):
+        run_quiet(["notify-send", "-u", urgency, "-a", "Slate", title, body])
+
+
+# ── commands ──────────────────────────────────────────────────────────────────
+
+
+def cmd_tick(_args) -> int:
+    cred = load_cred()
+    if not cred:
+        return emit({"ok": False, "setup": True, "bar": "SLATE ·", "error": "Run `slate setup` in a terminal."})
+    state = load_state()
+    repo = Repo(GitHub(cred), state, cred.get("device") or "omarchy")
+    cfg = parse_config(state.get("files", {}).get(".slate/config.yml", {}).get("text"))
+    now = now_in(cfg)
+    date = signal_date(now, cfg)
+    paths = [".slate/config.yml", signal_path(date), "tasks/tasks.md", "school/deadlines.md", ".slate/theme.json"]
+    offline = False
+    error = None
+    try:
+        files = repo.read(paths)
+    except Offline:
+        offline = True
+        files = {p: state.get("files", {}).get(p, {}).get("text") for p in paths}
+    except GHError as e:
+        error = str(e)
+        files = {p: state.get("files", {}).get(p, {}).get("text") for p in paths}
+
+    cfg = parse_config(files.get(".slate/config.yml"))
+    now = now_in(cfg)
+    if signal_date(now, cfg) != date:  # config changed the day boundary
+        date = signal_date(now, cfg)
+    sig_text = files.get(signal_path(date))
+    day = parse_signal(sig_text, date) if sig_text else None
+
+    theme = None
+    if not offline and not error:
+        try:
+            theme = sync_theme(repo, files.get(".slate/theme.json"))
+        except (GHError, Offline) as e:
+            error = error or str(e)
+
+    nag = nag_due(now, cfg, day, state.get("lastNagAt"), int(state.get("seq", 0)))
+    if nag:
+        state["lastNagAt"] = now.timestamp()
+        state["seq"] = int(state.get("seq", 0)) + 1
+        notify("SIGNAL", nag["message"], nag["level"])
+
+    gate = needs_gate(day)
+    items = [{"id": it["id"], "n": i + 1, "text": it["text"], "done": it["done"]} for i, it in enumerate(day["items"])] if day else []
+    done = sum(1 for i in items if i["done"])
+    status = derive_status(day) if day else "unset"
+    hhmm = now.strftime("%H:%M")
+    late = status == "open" and done < len(items) and to_min(hhmm) >= to_min("13:00")
+    if gate:
+        bar = "SIGNAL ?"
+    elif status == "skipped":
+        bar = "SIGNAL —"
+    else:
+        bar = "SIGNAL " + "".join("■" if i["done"] else "□" for i in items)
+
+    maybe_background_update(state)
+    save_state(state)
+    return emit(
+        {
+            "ok": error is None,
+            "error": error,
+            "offline": offline,
+            "date": date,
+            "heading": signal_heading(date)[2:],
+            "gate": gate,
+            "status": status,
+            "items": items,
+            "done": done,
+            "total": len(items),
+            "late": late,
+            "bar": bar,
+            "nag": nag,
+            "summon": bool(nag and (nag["gate"] or nag["level"] >= 3)),
+            "deadlines": upcoming(files.get("tasks/tasks.md"), files.get("school/deadlines.md"), now.date().isoformat()),
+            "theme": theme,
+            "quiet": in_range(hhmm, cfg["quiet_hours"][0], cfg["quiet_hours"][1]),
+            "version": installed_version()[:7],
+        }
+    )
+
+
+def with_signal(fn) -> int:
+    repo, state, _cred = open_repo()
+    cfg = parse_config(state.get("files", {}).get(".slate/config.yml", {}).get("text"))
+    try:
+        cfg = parse_config(repo.read([".slate/config.yml"]).get(".slate/config.yml"))
+    except (Offline, GHError):
+        pass
+    now = now_in(cfg)
+    date = signal_date(now, cfg)
+    try:
+        repo.write(signal_path(date), lambda cur: fn(cur, date, now, repo.device))
+    except Offline:
+        return emit({"ok": False, "offline": True, "error": "Offline: nothing was changed."}, 1)
+    except GHError as e:
+        return emit({"ok": False, "error": str(e)}, 1)
+    save_state(state)
+    return emit({"ok": True})
+
+
+def cmd_done(args) -> int:
+    if not args:
+        return emit({"ok": False, "error": "usage: slate done <item-id>"}, 2)
+    target = args[0]
+
+    def toggle(cur, date, now, _device):
+        if not cur:
+            return None
+        day = parse_signal(cur, date)
+        for it in day["items"]:
+            if it["id"] == target:
+                it["done"] = not it["done"]
+                it["doneAt"] = iso_local(now) if it["done"] else None
+        day["status"] = derive_status(day)
+        return serialize_signal(day)
+
+    return with_signal(toggle)
+
+
+def cmd_set(args) -> int:
+    texts = [a.strip() for a in args if a.strip()]
+    if not 1 <= len(texts) <= 3:
+        return emit({"ok": False, "error": "usage: slate set <first> [second] [third]"}, 2)
+
+    def make(cur, date, now, device):
+        if cur:
+            day = parse_signal(cur, date)
+            if day["items"]:
+                return None  # already set (maybe on another device): never overwrite
+        day = {
+            "date": date,
+            "setAt": iso_local(now),
+            "setOn": device,
+            "status": "open",
+            "skipReason": None,
+            "items": [{"id": f"s{i + 1}", "text": t, "done": False, "doneAt": None, "proof": None} for i, t in enumerate(texts)],
+        }
+        return serialize_signal(day)
+
+    return with_signal(make)
+
+
+def cmd_skip(args) -> int:
+    reason = " ".join(args).strip()
+    if not reason:
+        return emit({"ok": False, "error": "usage: slate skip <reason>"}, 2)
+
+    def make(cur, date, now, device):
+        if cur and parse_signal(cur, date)["items"]:
+            return None
+        return serialize_signal({"date": date, "setAt": iso_local(now), "setOn": device, "status": "skipped", "skipReason": reason, "items": []})
+
+    return with_signal(make)
+
+
+def cmd_capture(args) -> int:
+    text = re.sub(r"\r?\n+", " / ", " ".join(args).strip())
+    if not text:
+        return emit({"ok": False, "error": "usage: slate capture <text>"}, 2)
+    repo, state, _cred = open_repo()
+    cfg = parse_config(state.get("files", {}).get(".slate/config.yml", {}).get("text"))
+    now = now_in(cfg)
+    path = f"inbox/{now.date().isoformat()}.md"
+    line = f"- {now.strftime('%H:%M')} [text] [{repo.device}] {text}"
+
+    def append(cur):
+        base = cur or ""
+        return f"{line}\n" if base == "" else f"{base if base.endswith(chr(10)) else base + chr(10)}{line}\n"
+
+    try:
+        repo.write(path, append)
+    except Offline:
+        return emit({"ok": False, "offline": True, "error": "Offline: capture not saved."}, 1)
+    except GHError as e:
+        return emit({"ok": False, "error": str(e)}, 1)
+    save_state(state)
+    return emit({"ok": True})
+
+
+def cmd_theme_sync(_args) -> int:
+    repo, state, _cred = open_repo()
+    try:
+        remote = repo.read([".slate/theme.json"]).get(".slate/theme.json")
+        name = sync_theme(repo, remote)
+    except (Offline, GHError) as e:
+        return emit({"ok": False, "error": str(e)}, 1)
+    save_state(state)
+    return emit({"ok": True, "theme": name})
+
+
+def cmd_open(_args) -> int:
+    if which("omarchy-launch-or-focus-webapp"):
+        cmd = ["omarchy-launch-or-focus-webapp", "Slate", APP_URL]
+    elif which("omarchy-launch-webapp"):
+        cmd = ["omarchy-launch-webapp", APP_URL]
+    else:
+        cmd = ["xdg-open", APP_URL]
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return emit({"ok": True})
+
+
+# ── self-update / install ─────────────────────────────────────────────────────
+
+
+def plugin_dir() -> Path:
+    return PLUGINS_DIR / PLUGIN_ID
+
+
+def installed_version() -> str:
+    try:
+        return (plugin_dir() / ".slate-version").read_text().strip()
+    except OSError:
+        return ""
+
+
+def git(*args: str, check: bool = True) -> str:
+    r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=120, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if check and r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args[:2])} failed: {r.stderr.strip()[:200]}")
+    return r.stdout.strip()
+
+
+def ensure_source() -> None:
+    if (SRC_DIR / ".git").is_dir():
+        return
+    SRC_DIR.parent.mkdir(parents=True, exist_ok=True)
+    git("clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", SOURCE_BRANCH, SOURCE_URL, str(SRC_DIR))
+    git("-C", str(SRC_DIR), "sparse-checkout", "set", "omarchy")
+
+
+def maybe_background_update(state: dict) -> None:
+    if os.environ.get("SLATE_NO_UPDATE"):
+        return
+    if time.time() - float(state.get("lastUpdateCheck", 0)) < UPDATE_EVERY_S:
+        return
+    state["lastUpdateCheck"] = time.time()
+    try:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "update", "--quiet"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def deploy(rev: str) -> str:
+    """Copy the checked-out plugin into place: validate first, keep the previous copy, hot-reload."""
+    src = SRC_DIR / "omarchy" / "plugin"
+    if not (src / "manifest.json").is_file():
+        raise RuntimeError("source checkout has no omarchy/plugin/manifest.json")
+    stage = DATA_DIR / "stage"
+    prev = DATA_DIR / "previous"
+    shutil.rmtree(stage, ignore_errors=True)
+    shutil.copytree(src, stage, symlinks=False)
+    (stage / ".slate-version").write_text(rev + "\n")
+    if which("omarchy-plugin-validate"):
+        r = subprocess.run(["omarchy-plugin-validate", str(stage)], capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise RuntimeError("new version failed Omarchy validation; kept the current one: " + (r.stderr or r.stdout).strip()[:300])
+    dest = plugin_dir()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(prev, ignore_errors=True)
+    if dest.exists():
+        shutil.move(str(dest), str(prev))
+    shell_changed = view_files(prev) != view_files(stage)
+    shutil.move(str(stage), str(dest))
+    if which("omarchy-shell"):
+        # New QML only loads after a full plugin reload (it clears the component cache and
+        # closes open panels), so do that only when the views changed. The helper itself is
+        # re-run on every tick and needs nothing.
+        run_quiet(["omarchy-shell", "shell", "reloadPlugins" if shell_changed else "rescanPlugins"])
+    return rev
+
+
+def view_files(root: Path) -> dict[str, bytes]:
+    """Everything the shell loads (QML, JS, manifest, assets); the bin/ helper is excluded."""
+    if not root.exists():
+        return {}
+    return {
+        str(f.relative_to(root)): f.read_bytes()
+        for f in sorted(root.rglob("*"))
+        if f.is_file() and f.parts[len(root.parts)] not in ("bin", ".slate-version")
+    }
+
+
+def cmd_update(args) -> int:
+    quiet = "--quiet" in args
+    lock_path = DATA_DIR / "update.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return emit({"ok": True, "skipped": "another update is running"})
+        try:
+            ensure_source()
+            git("-C", str(SRC_DIR), "fetch", "--quiet", "--depth", "1", "origin", SOURCE_BRANCH)
+            rev = git("-C", str(SRC_DIR), "rev-parse", "FETCH_HEAD")
+            if rev == installed_version() and "--force" not in args:
+                return emit({"ok": True, "updated": False, "version": rev[:7]}) if not quiet else 0
+            git("-C", str(SRC_DIR), "checkout", "--quiet", "--force", "--detach", rev)
+            deploy(rev)
+            if not quiet:
+                return emit({"ok": True, "updated": True, "version": rev[:7]})
+            notify("Slate updated", f"Plugin updated to {rev[:7]}.", 1)
+            return 0
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            return emit({"ok": False, "error": str(e)}, 1) if not quiet else 1
+
+
+def cmd_setup(args) -> int:
+    print("Slate setup — connects this machine to your private notes repo.")
+    existing = load_cred() or {}
+    owner = input(f"GitHub owner [{existing.get('owner', 'Dienamist')}]: ").strip() or existing.get("owner", "Dienamist")
+    repo = input(f"Notes repo [{existing.get('repo', 'slate-notes')}]: ").strip() or existing.get("repo", "slate-notes")
+    device = input(f"Device name [{existing.get('device', 'omarchy')}]: ").strip() or existing.get("device", "omarchy")
+    if "--token-stdin" in args:
+        token = sys.stdin.readline().strip()
+    else:
+        token = getpass.getpass("Fine-grained token (Contents: read/write on the notes repo; input hidden): ").strip()
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", device):
+        print("Device name: lowercase letters, digits and dashes only.")
+        return 2
+    if not token:
+        print("No token given; nothing changed.")
+        return 2
+    cred = {"owner": owner, "repo": repo, "branch": "main", "device": device, "token": token}
+    try:
+        status, j, _h = GitHub(cred).req("GET", "")
+    except Offline as e:
+        print(f"Offline ({e}); nothing changed.")
+        return 1
+    if status != 200 or not isinstance(j, dict):
+        print(f"GitHub refused the token for {owner}/{repo} (HTTP {status}). Check the repo name and the token's repository access.")
+        return 1
+    if not j.get("private"):
+        print(f"{owner}/{repo} is public. Slate only syncs to a private repo; nothing changed.")
+        return 1
+    if not (j.get("permissions") or {}).get("push"):
+        print("The token can read but not write. Give it Contents: Read and write.")
+        return 1
+    write_private(CRED_FILE, json.dumps(cred, indent=2) + "\n")
+    os.chmod(CONF_DIR, 0o700)
+    print(f"Saved to {CRED_FILE} (only you can read it). The bar picks it up within a minute.")
+    return 0
+
+
+def cmd_install(args) -> int:
+    try:
+        ensure_source()
+        git("-C", str(SRC_DIR), "fetch", "--quiet", "--depth", "1", "origin", SOURCE_BRANCH)
+        rev = git("-C", str(SRC_DIR), "rev-parse", "FETCH_HEAD")
+        git("-C", str(SRC_DIR), "checkout", "--quiet", "--force", "--detach", rev)
+        deploy(rev)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        print(f"Install failed: {e}")
+        return 1
+    if which("omarchy-shell"):
+        run_quiet(["omarchy-shell", "shell", "rescanPlugins"])
+    if which("omarchy-plugin-enable"):
+        rc = subprocess.run(["omarchy-plugin-enable", PLUGIN_ID]).returncode
+        if rc != 0:
+            print(f"Could not enable automatically; run: omarchy plugin enable {PLUGIN_ID}")
+    bindir = HOME / ".local/bin"
+    bindir.mkdir(parents=True, exist_ok=True)
+    link = bindir / "slate"
+    try:
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(plugin_dir() / "bin" / "slate")
+    except OSError:
+        pass
+    print(f"Slate plugin {rev[:7]} installed in {plugin_dir()}.")
+    if not load_cred():
+        print()
+        return cmd_setup(args)
+    return 0
+
+
+def cmd_fmt_signal(_args) -> int:
+    """Test hook: serialize a SignalDay JSON from stdin (cross-checked against the TypeScript)."""
+    sys.stdout.write(serialize_signal(json.load(sys.stdin)))
+    return 0
+
+
+def cmd_parse_signal(_args) -> int:
+    """Test hook: parse a SIGNAL file from stdin."""
+    sys.stdout.write(json.dumps(parse_signal(sys.stdin.read())))
+    return 0
+
+
+COMMANDS = {
+    "tick": cmd_tick,
+    "done": cmd_done,
+    "set": cmd_set,
+    "skip": cmd_skip,
+    "capture": cmd_capture,
+    "theme-sync": cmd_theme_sync,
+    "open": cmd_open,
+    "update": cmd_update,
+    "install": cmd_install,
+    "setup": cmd_setup,
+    "version": lambda _a: emit({"version": installed_version()[:7] or "dev"}),
+    "_fmt-signal": cmd_fmt_signal,
+    "_parse-signal": cmd_parse_signal,
+}
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help") or argv[0] not in COMMANDS:
+        sys.stdout.write(__doc__ or "")
+        return 0 if argv and argv[0] in ("-h", "--help", "help") else 2
+    return COMMANDS[argv[0]](argv[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
