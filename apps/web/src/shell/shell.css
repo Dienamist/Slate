@@ -1,0 +1,172 @@
+/* App frame (WP-04, SPEC §5). No shadows, gradients, blur, transitions or animations.
+   Every colour comes from a token; red (--signal) is never used here. */
+
+.sh-nav {
+  position: fixed;
+  top: 0;
+  bottom: var(--tap);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 96px;
+  padding: var(--space-3) var(--space-2);
+  background: var(--paper);
+  border-right: var(--border) solid var(--rule);
+}
+
+.sh-nav__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sh-nav__item--active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sh-nav__label {
+  display: block;
+  line-height: 1.1;
+}
+
+.sh-nav__settings {
+  margin-top: auto;
+}
+
+.sh-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.sh-nav__item--active .sh-badge {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.sh-main {
+  min-height: 100vh;
+  padding-top: var(--space-5);
+  padding-right: var(--space-5);
+  padding-bottom: calc(var(--tap) + var(--space-6));
+  padding-left: calc(96px + var(--space-5));
+}
+
+.sh-main__inner {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.sh-capture {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--tap) + var(--space-5));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  background: var(--ink);
+  color: var(--paper);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+
+.sh-capture__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+.sh-status {
+  cursor: pointer;
+}
+
+@media (max-width: 899px) {
+  .sh-nav {
+    top: auto;
+    right: 0;
+    bottom: var(--tap);
+    left: 0;
+    width: auto;
+    flex-direction: row;
+    gap: 0;
+    padding: var(--space-1);
+    padding-bottom: calc(var(--space-1) + env(safe-area-inset-bottom));
+    border-top: var(--border) solid var(--rule);
+    border-right: 0;
+  }
+
+  .sh-nav__item {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    min-height: 56px;
+    padding: var(--space-1) 2px;
+    border: 0;
+    font-size: 0.54rem;
+    letter-spacing: 0.02em;
+  }
+
+  .sh-nav__item--active {
+    border: var(--border) solid var(--ink);
+  }
+
+  .sh-nav__settings {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+
+  .sh-badge {
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 0.55rem;
+  }
+
+  .sh-main {
+    padding: var(--space-4);
+    padding-bottom: calc(var(--tap) + 72px + env(safe-area-inset-bottom) + var(--space-4));
+  }
+
+  .sh-capture {
+    right: var(--space-4);
+    bottom: calc(var(--tap) + 64px + env(safe-area-inset-bottom) + var(--space-4));
+  }
+}

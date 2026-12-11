@@ -1,0 +1,89 @@
+/* Onboarding and lock screens (WP-04). No shadows, gradients, blur, transitions or animations; ink only. */
+
+.sc-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  min-height: 100vh;
+  padding: var(--space-6) var(--space-4);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.sc-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.sc-card {
+  width: 100%;
+  max-width: 620px;
+}
+
+.sc-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.sc-actions--end {
+  justify-content: flex-end;
+}
+
+.sc-hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.sc-hint a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+
+.sc-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-ctl);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.sc-forgot {
+  margin-top: var(--space-4);
+}
+
+.sc-forgot + .sc-hint {
+  margin-top: var(--space-3);
+}
+
+.sc-link {
+  min-height: var(--tap);
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
