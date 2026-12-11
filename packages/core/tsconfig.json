@@ -1,1 +1,7 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2023"] }, "include": ["src"] }
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM lib is here only for web-platform globals shared with Node 22 (fetch, Response, TextDecoder, atob).
+  // Core must not touch document/window; the plugin bundle runs it outside a browser.
+  "compilerOptions": { "lib": ["ES2023", "DOM"] },
+  "include": ["src"]
+}

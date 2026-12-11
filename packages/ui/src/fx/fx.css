@@ -1,0 +1,31 @@
+/* Paper Kit effects (SPEC §6.4–6.6). No shadows, gradients or transitions. */
+
+.pk-flash {
+  filter: invert(1);
+}
+
+.pk-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  background-repeat: repeat;
+  background-size: 192px 192px;
+  z-index: 9998;
+}
+
+.pk-grain-fibre {
+  opacity: calc(var(--grain-opacity) * 0.5);
+  background-size: 384px 384px;
+}
+
+.pk-refresh-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  opacity: 0.85;
+  z-index: 9999;
+}
