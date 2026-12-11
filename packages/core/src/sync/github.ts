@@ -101,6 +101,12 @@ export class GitHubClient {
     return (await res.json()) as T;
   }
 
+  /** Verifies the token can read and write the repo. Throws GitHubError on 401/403/404. */
+  async checkAccess(): Promise<{ private: boolean; canPush: boolean; defaultBranch: string }> {
+    const data = await this.json<{ private: boolean; default_branch: string; permissions?: { push?: boolean } }>(await this.req('GET', ''));
+    return { private: data.private, canPush: data.permissions?.push === true, defaultBranch: data.default_branch };
+  }
+
   /** Conditional ref read. Returns 'not-modified' on 304 (free against the rate limit), 'empty' for a repo with no commits. */
   async getHead(etag: string | null): Promise<{ sha: string; etag: string | null } | 'not-modified' | 'empty'> {
     const res = await this.req('GET', `/git/ref/heads/${encodeURIComponent(this.repo.branch)}`, undefined, etag ? { 'If-None-Match': etag } : {});

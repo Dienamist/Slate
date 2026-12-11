@@ -96,6 +96,9 @@ export class FakeGitHub {
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     let m: RegExpMatchArray | null;
 
+    if (method === 'GET' && path === '') {
+      return json(200, { private: true, default_branch: this.branch, permissions: { push: true, pull: true } });
+    }
     if (method === 'GET' && path === `/git/ref/heads/${this.branch}`) {
       if (!this.head) return json(409, { message: 'Git Repository is empty.' });
       if (headers.get('If-None-Match') === this.etag()) return new Response(null, { status: 304, headers: rate() });

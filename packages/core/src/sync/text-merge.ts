@@ -44,3 +44,16 @@ export function mergeText(base: string, mine: string, theirs: string, opts: Text
   }
   return { text: out.join('\n'), conflict };
 }
+
+/** Resolve every conflict block in a file to one side ("Keep mine" / "Keep theirs"). */
+export function resolveConflicts(text: string, side: 'mine' | 'theirs'): string {
+  const out: string[] = [];
+  let mode: 'none' | 'mine' | 'theirs' = 'none';
+  for (const line of text.split('\n')) {
+    if (mode === 'none' && /^<{7}( |$)/.test(line)) mode = 'mine';
+    else if (mode === 'mine' && /^={7}$/.test(line)) mode = 'theirs';
+    else if (mode === 'theirs' && /^>{7}( |$)/.test(line)) mode = 'none';
+    else if (mode === 'none' || mode === side) out.push(line);
+  }
+  return out.join('\n');
+}

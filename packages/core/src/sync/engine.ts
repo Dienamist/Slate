@@ -115,6 +115,24 @@ export class SyncEngine {
     return this.status;
   }
 
+  /** Commits that touched a file, newest first (History view, SPEC §4.5). */
+  history(path: string) {
+    return this.client.listCommits(path);
+  }
+
+  /** File content at a commit; restore by passing it to write(). */
+  readAt(path: string, commitSha: string) {
+    return this.client.getFileAt(path, commitSha);
+  }
+
+  get rateLimit() {
+    return this.client.rateLimit;
+  }
+
+  get requestCount() {
+    return this.client.requestCount;
+  }
+
   // ── network ──────────────────────────────────────────────────────────────
 
   pull(): Promise<PullResult> {
