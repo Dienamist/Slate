@@ -150,7 +150,13 @@ export function useNag(state: SignalState): { nag: Nag | null; ack(): void } {
     const memo = readNag(date);
     const due = nagDue({ now, cfg, day, lastNagAt: memo.lastAt, snoozedUntil: memo.ackUntil, seq: memo.seq });
     if (!due) {
-      if (day && day.status !== 'open' && !needsGate(day)) setNag(null);
+      // Drop a showing nag once what it was about is resolved.
+      setNag((prev) => {
+        if (!prev) return prev;
+        if (prev.itemId === null) return needsGate(day) ? prev : null;
+        const item = day?.items.find((i) => i.id === prev.itemId);
+        return !day || day.status !== 'open' || !item || item.done ? null : prev;
+      });
       return;
     }
     localStorage.setItem(NAG_KEY, JSON.stringify({ ...memo, lastAt: now.getTime(), seq: memo.seq + 1 }));
