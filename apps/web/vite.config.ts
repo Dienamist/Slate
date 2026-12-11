@@ -24,15 +24,15 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Slate',
         short_name: 'Slate',
         description: 'Notes, lists and SIGNAL. E-paper calm.',
-        theme_color: '#e9e7e1',
-        background_color: '#e9e7e1',
+        theme_color: '#ebe7de',
+        background_color: '#ebe7de',
         display: 'standalone',
         orientation: 'any',
         start_url: base,

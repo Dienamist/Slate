@@ -48,6 +48,12 @@
   - **§4.4 cell conflicts:** engine keeps the losing value; the grid shows an ink `!` chip. Tap → "Changed on another device. Yours was …" → Keep mine / close = keep theirs. Status line counts them. Two-device test added.
 - [x] E2E (Chromium, iPad viewport): onboard → gate → SIGNAL commit; note edit + inbox capture sync. Review screenshots for all sections.
 
+## Owner feedback round 1 (2026-12-11)
+- [x] **Bug:** typing in a table's new-row line crashed the app (stale React event in a state updater) → blank screen → reload → lock. Fixed; error boundary per screen; regression e2e `grid.spec.ts` in CI.
+- [x] **Bug:** PWA `autoUpdate` reloaded the page mid-use (→ lock screen). Updates now apply only while locked; checks hourly and on focus.
+- [x] WP-08 (DeepSeek flash, reviewed): 13 themes matching Omarchy names (Paper softened, Tokyo Night, Catppuccin, Gruvbox, Nord, Everforest, Kanagawa, Rosé Pine, Matte Black, Flexoki, Solarized…), all ≥7:1 ink contrast; sans-serif fonts (Space Grotesk + Inter default; Manrope; IBM Plex Sans) replace the pixel font; lines 3px / 2px hairlines. Settings → Appearance.
+- Deviation from SPEC §6: pixel display font removed and multiple palettes added at the owner's request.
+
 ## Demo script (Phases 0–3)
 1. Open the app on the iPad in Safari, then Share → Add to Home Screen.
 2. Onboarding: paste the `slate-notes` PAT, choose a 4+ digit passcode, name the device `ipad`.

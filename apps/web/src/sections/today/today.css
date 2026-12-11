@@ -10,8 +10,7 @@
 .td-title {
   font-family: var(--font-display);
   font-size: 1.6rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
 }
 
 .td-hint {
@@ -132,6 +131,7 @@
   font-size: 0.62rem;
   letter-spacing: 0.08em;
   color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .td-timeline__event-title {
@@ -208,7 +208,7 @@
   .td-row:hover .td-row__title,
   .td-timeline__chip:hover .td-timeline__chip-title,
   .td-timeline__event:hover .td-timeline__event-title {
-    text-decoration: underline 1px dotted;
+    text-decoration: underline var(--hair) dotted;
     text-underline-offset: 3px;
   }
 }
@@ -277,7 +277,7 @@
 .td-stand__title {
   font-family: var(--font-display);
   font-size: clamp(2rem, 5vw, 4rem);
-  letter-spacing: 0.18em;
+  letter-spacing: -0.01em;
   color: var(--signal);
 }
 
@@ -285,6 +285,7 @@
   font-family: var(--font-body);
   font-size: 1rem;
   color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .td-stand__signals {
@@ -314,6 +315,7 @@
   font-family: var(--font-display);
   font-size: clamp(1.8rem, 5vw, 4.5rem);
   line-height: 1.1;
+  letter-spacing: -0.01em;
   color: var(--signal);
 }
 

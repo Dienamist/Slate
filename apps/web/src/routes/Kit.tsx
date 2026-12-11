@@ -21,6 +21,7 @@ import {
   saveAppearance,
   setRefreshMode,
   sound,
+  themeById,
 } from '@slate/ui';
 import type {
   Appearance,
@@ -131,7 +132,7 @@ export default function Kit() {
 
   function handleNight(next: boolean): void {
     sound.play('button');
-    updateAppearance({ ...appearance, mode: next ? 'night' : 'paper' });
+    updateAppearance({ ...appearance, theme: next ? 'paper-night' : 'paper' });
   }
 
   function handleMono(next: boolean): void {
@@ -188,7 +189,7 @@ export default function Kit() {
           <Card title="PAPER KIT" kicker="COMPONENTS · STATES">
             <div className="kit__stack">
               <div className="kit__row">
-                <Toggle label="Night" checked={appearance.mode === 'night'} onChange={handleNight} />
+                <Toggle label="Night" checked={themeById(appearance.theme).dark} onChange={handleNight} />
                 <Toggle label="Pure mono" checked={appearance.mono} onChange={handleMono} />
                 <Select label="VOLUME" value={volume} options={VOLUME_OPTIONS} onChange={handleVolume} />
                 <Select label="REFRESH" value={refreshMode} options={REFRESH_OPTIONS} onChange={handleRefreshMode} />

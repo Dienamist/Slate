@@ -15,6 +15,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
+  font-weight: 400;
   line-height: var(--lh);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -24,10 +25,14 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: var(--font-weight-heading);
+  letter-spacing: -0.01em;
   line-height: 1.2;
   margin: 0;
+}
+strong,
+b {
+  font-weight: 600;
 }
 a {
   color: inherit;
@@ -36,7 +41,7 @@ a {
 @media (hover: hover) {
   a:hover,
   .pk-hoverline:hover {
-    text-decoration: underline 1px dotted;
+    text-decoration: underline var(--hair) dotted;
     text-underline-offset: 3px;
   }
 }
