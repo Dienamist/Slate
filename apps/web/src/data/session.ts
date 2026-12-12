@@ -2,6 +2,7 @@ import { GitHubClient, GitHubError, OfflineError, seal, SyncEngine, unseal, type
 import { create } from 'zustand';
 import { DexieStore, kvDel, kvGet, kvSet, wipeLocalData, type Connection } from './db';
 import { startScheduler } from './scheduler';
+import { lockSecrets, unlockSecrets } from './secrets';
 
 /**
  * App session: onboarding → locked → ready. Owns the one SyncEngine instance.
@@ -96,6 +97,7 @@ export const useSession = create<SessionState>((set, get) => {
         autoLockMin: 15,
       };
       await kvSet(CONN_KEY, conn);
+      await unlockSecrets(input.passcode);
       await start(conn, token);
     },
 
@@ -103,10 +105,12 @@ export const useSession = create<SessionState>((set, get) => {
       const conn = await kvGet<Connection>(CONN_KEY);
       if (!conn) return set({ phase: 'onboarding' });
       const token = await unseal(conn.token, passcode); // throws WrongPasscodeError
+      await unlockSecrets(passcode);
       await start(conn, token);
     },
 
     lock() {
+      lockSecrets();
       stopScheduler?.();
       stopScheduler = null;
       unsubs.forEach((u) => u());

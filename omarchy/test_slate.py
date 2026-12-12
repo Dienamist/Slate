@@ -222,7 +222,10 @@ class SlateTest(unittest.TestCase):
         for key in wanted:
             self.assertTrue(key in t or key in setup_keys, f"Panel.qml reads info.{key}, tick never sends it")
         item_fields = set(re.findall(r"\bmodelData\.(\w+)", qml))
-        row_keys = set(t2["items"][0]) | set(t["deadlines"][0])
+        self.run_cmd("capture", "x")
+        t3 = self.run_cmd("tick")
+        local = {"key", "state", "time", "text", "sorted"}  # rows Panel.qml builds itself (SENT TODAY)
+        row_keys = set(t2["items"][0]) | set(t["deadlines"][0]) | set(t["day"][0]) | set(t3["inbox"][0]) | local
         self.assertTrue(item_fields <= row_keys, item_fields - row_keys)
 
     def test_set_never_overwrites_a_signal_set_elsewhere(self):
@@ -250,6 +253,24 @@ class SlateTest(unittest.TestCase):
         self.gh.requests.clear()
         self.run_cmd("tick")
         self.assertEqual(self.gh.requests, ["GET /repos/o/notes/git/ref/heads/main"])
+
+    def test_capture_reply_and_tick_show_what_landed(self):
+        r = self.run_cmd("capture", "call", "Ahmed")
+        self.assertEqual(r, {"ok": True, "time": "10:00", "text": "call Ahmed", "path": "inbox/2026-12-12.md"})
+        t = self.run_cmd("tick")
+        self.assertEqual(t["inbox"], [{"time": "10:00", "kind": "text", "device": "omarchy", "text": "call Ahmed", "sorted": False}])
+
+    def test_done_replies_with_the_new_state_and_toggles_back(self):
+        self.run_cmd("set", "One", "Two", "Three")
+        r = self.run_cmd("done", "s1")
+        self.assertEqual(r, {"ok": True, "id": "s1", "done": True, "doneAt": "10:00"})
+        self.assertEqual(self.run_cmd("tick")["items"][0]["doneAt"], "10:00")
+        self.assertEqual(self.run_cmd("done", "s1"), {"ok": True, "id": "s1", "done": False, "doneAt": ""})
+
+    def test_my_day_lists_overdue_first_then_today(self):
+        day = self.run_cmd("tick")["day"]
+        self.assertEqual([(d["title"], d["overdue"], d["label"]) for d in day],
+                         [("Renew domain", True, "Thu 10 Dec"), ("Call the printer", False, "17:00")])
 
     def test_capture_appends_a_line(self):
         self.run_cmd("capture", "call", "Ahmed", "about", "the", "invoice")

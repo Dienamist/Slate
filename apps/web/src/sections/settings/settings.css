@@ -196,3 +196,16 @@
   color: var(--ink);
   font-size: 0.85rem;
 }
+
+/* Device keys (SecretField). Errors stay in ink: red is reserved for SIGNAL. */
+.st-secret__status {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.st-secret__status[data-set='yes'] {
+  color: var(--ink);
+}
+.st-secret__error {
+  color: var(--ink);
+  font-weight: 700;
+}

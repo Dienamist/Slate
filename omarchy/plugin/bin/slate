@@ -52,6 +52,9 @@ API = os.environ.get("SLATE_API", "https://api.github.com").rstrip("/")
 SOURCE_URL = os.environ.get("SLATE_SOURCE", "https://github.com/Dienamist/Slate.git")
 SOURCE_BRANCH = os.environ.get("SLATE_SOURCE_BRANCH", "main")
 APP_URL = "https://dienamist.github.io/Slate/"
+# Regex for omarchy-launch-or-focus: the class Chromium gives an --app window at APP_URL
+# (see omarchy-webapp-window-class), anchored so no other window can match.
+APP_WINDOW_PATTERN = r"chrome-dienamist\.github\.io__Slate_-Default"
 UPDATE_EVERY_S = 6 * 3600
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]  # Python weekday() order
@@ -328,6 +331,49 @@ def due_label(due: str) -> str:
         return due
     label = f"{DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
     return f"{label} {due[11:16]}" if len(due) >= 16 else label
+
+
+def my_day(tasks: str | None, deadlines: str | None, today: str, limit: int = 40) -> list[dict]:
+    """Everything due today plus anything overdue and still open: overdue first, then all-day, then by time."""
+    out = []
+    sources = [(parse_rows(tasks), "task", lambda r: r.get("status") != "Done"),
+               (parse_rows(deadlines), "deadline", lambda r: r.get("status") in ("Todo", "Doing", ""))]
+    for rows, kind, is_open in sources:
+        for r in rows:
+            due = r.get("due") or ""
+            if not due or not r.get("title") or not is_open(r):
+                continue
+            day = due[:10]
+            if day > today:
+                continue
+            out.append({
+                "title": r["title"],
+                "kind": kind,
+                "time": due[11:16] if len(due) >= 16 else "",
+                "due": due,
+                "overdue": day < today,
+                "label": due_label(due) if day < today else (due[11:16] if len(due) >= 16 else "ALL DAY"),
+            })
+    out.sort(key=lambda x: (not x["overdue"], x["due"][:10] if x["overdue"] else "", x["time"] != "", x["time"]))
+    return out[:limit]
+
+
+INBOX_LINE = re.compile(r"^- (\d{2}:\d{2}) \[(text|voice)\] \[([a-z0-9-]+)\] (.*)$")
+
+
+def inbox_entries(text: str | None, limit: int = 8) -> list[dict]:
+    """Today's captures as stored in the notes repo: the proof that a capture landed."""
+    out = []
+    for line in (text or "").split("\n"):
+        m = INBOX_LINE.match(line)
+        if not m:
+            continue
+        body = m.group(4)
+        sorted_ = body.endswith("→ sorted")
+        if sorted_:
+            body = body[: -len("→ sorted")].rstrip()
+        out.append({"time": m.group(1), "kind": m.group(2), "device": m.group(3), "text": body, "sorted": sorted_})
+    return out[-limit:]
 
 
 def upcoming(tasks: str | None, deadlines: str | None, today: str, limit: int = 3) -> list[dict]:
@@ -699,7 +745,8 @@ def cmd_tick(_args) -> int:
     cfg = parse_config(state.get("files", {}).get(".slate/config.yml", {}).get("text"))
     now = now_in(cfg)
     date = signal_date(now, cfg)
-    paths = [".slate/config.yml", signal_path(date), "tasks/tasks.md", "school/deadlines.md", ".slate/theme.json"]
+    inbox_path = f"inbox/{now.date().isoformat()}.md"
+    paths = [".slate/config.yml", signal_path(date), "tasks/tasks.md", "school/deadlines.md", ".slate/theme.json", inbox_path]
     offline = False
     error = None
     try:
@@ -732,7 +779,10 @@ def cmd_tick(_args) -> int:
         notify("SIGNAL", nag["message"], nag["level"])
 
     gate = needs_gate(day)
-    items = [{"id": it["id"], "n": i + 1, "text": it["text"], "done": it["done"]} for i, it in enumerate(day["items"])] if day else []
+    items = [
+        {"id": it["id"], "n": i + 1, "text": it["text"], "done": it["done"], "doneAt": (it.get("doneAt") or "")[11:16]}
+        for i, it in enumerate(day["items"])
+    ] if day else []
     done = sum(1 for i in items if i["done"])
     status = derive_status(day) if day else "unset"
     hhmm = now.strftime("%H:%M")
@@ -763,6 +813,10 @@ def cmd_tick(_args) -> int:
             "nag": nag,
             "summon": bool(nag and (nag["gate"] or nag["level"] >= 3)),
             "deadlines": upcoming(files.get("tasks/tasks.md"), files.get("school/deadlines.md"), now.date().isoformat()),
+            "day": my_day(files.get("tasks/tasks.md"), files.get("school/deadlines.md"), now.date().isoformat()),
+            "next": [d for d in upcoming(files.get("tasks/tasks.md"), files.get("school/deadlines.md"), now.date().isoformat(), limit=200)
+                     if d["due"][:10] > now.date().isoformat()][:3],
+            "inbox": inbox_entries(files.get(inbox_path)),
             "theme": theme,
             "quiet": in_range(hhmm, cfg["quiet_hours"][0], cfg["quiet_hours"][1]),
             "version": installed_version()[:7],
@@ -770,7 +824,7 @@ def cmd_tick(_args) -> int:
     )
 
 
-def with_signal(fn) -> int:
+def with_signal(fn, extra=None) -> int:
     repo, state, _cred = open_repo()
     cfg = parse_config(state.get("files", {}).get(".slate/config.yml", {}).get("text"))
     try:
@@ -786,13 +840,14 @@ def with_signal(fn) -> int:
     except GHError as e:
         return emit({"ok": False, "error": str(e)}, 1)
     save_state(state)
-    return emit({"ok": True})
+    return emit({"ok": True, **(extra() if extra else {})})
 
 
 def cmd_done(args) -> int:
     if not args:
         return emit({"ok": False, "error": "usage: slate done <item-id>"}, 2)
     target = args[0]
+    result: dict = {}
 
     def toggle(cur, date, now, _device):
         if not cur:
@@ -802,10 +857,12 @@ def cmd_done(args) -> int:
             if it["id"] == target:
                 it["done"] = not it["done"]
                 it["doneAt"] = iso_local(now) if it["done"] else None
+                result.update(id=target, done=it["done"], doneAt=(it["doneAt"] or "")[11:16])
         day["status"] = derive_status(day)
         return serialize_signal(day)
 
-    return with_signal(toggle)
+    rc = with_signal(toggle, extra=lambda: result)
+    return rc
 
 
 def cmd_set(args) -> int:
@@ -865,7 +922,7 @@ def cmd_capture(args) -> int:
     except GHError as e:
         return emit({"ok": False, "error": str(e)}, 1)
     save_state(state)
-    return emit({"ok": True})
+    return emit({"ok": True, "time": now.strftime("%H:%M"), "text": text, "path": path})
 
 
 def cmd_theme_sync(_args) -> int:
@@ -881,7 +938,10 @@ def cmd_theme_sync(_args) -> int:
 
 def cmd_open(_args) -> int:
     if which("omarchy-launch-or-focus-webapp"):
-        cmd = ["omarchy-launch-or-focus-webapp", "Slate", APP_URL]
+        # Match the web app's own window class (what Chromium names an --app window), not the
+        # word "Slate": a terminal sitting in ~/lab/projects/slate has it in its title and got
+        # focused instead of the app opening.
+        cmd = ["omarchy-launch-or-focus-webapp", APP_WINDOW_PATTERN, APP_URL]
     elif which("omarchy-launch-webapp"):
         cmd = ["omarchy-launch-webapp", APP_URL]
     else:
