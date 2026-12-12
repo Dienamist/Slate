@@ -12,6 +12,8 @@ export interface AiSettings {
   strongModel: string;
   /** Auto-apply ops with confidence ≥ 0.95. Off by default (SPEC §8.2). */
   autoApply: boolean;
+  /** Stable per-device id. OpenCode Go routes and caches by it (`x-opencode-session`). */
+  sessionId?: string;
 }
 
 // Model IDs checked at api-docs.deepseek.com on 2026-12-12: deepseek-flash (V4.1 Flash), deepseek-v4-pro.
@@ -21,6 +23,53 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   strongModel: 'deepseek-v4-pro',
   autoApply: false,
 };
+
+export type AiProviderId = 'deepseek' | 'opencode-go' | 'openrouter';
+
+export interface AiProvider {
+  id: AiProviderId;
+  label: string;
+  baseUrl: string;
+  fastModel: string;
+  strongModel: string;
+}
+
+/**
+ * Built-in providers. IDs checked 2026-12-12: DeepSeek at api-docs.deepseek.com; OpenCode Go and
+ * OpenRouter at models.dev. OpenCode Go sends no CORS headers, so a browser can only reach it
+ * through the relay (SPEC §12); the address field takes the relay URL once it exists.
+ */
+export const AI_PROVIDERS: readonly AiProvider[] = [
+  { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', fastModel: 'deepseek-flash', strongModel: 'deepseek-v4-pro' },
+  {
+    id: 'opencode-go',
+    label: 'OpenCode Go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    fastModel: 'deepseek-v4.1-flash',
+    strongModel: 'deepseek-v4-pro',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    fastModel: 'deepseek/deepseek-v4.1-flash',
+    strongModel: 'deepseek/deepseek-v4-pro',
+  },
+];
+
+/** Which built-in provider an address belongs to, or null for a custom address (e.g. a relay). */
+export function providerFor(baseUrl: string): AiProviderId | null {
+  let host: string;
+  try {
+    host = new URL(baseUrl).hostname;
+  } catch {
+    return null;
+  }
+  if (/(^|\.)deepseek\.com$/.test(host)) return 'deepseek';
+  if (host === 'opencode.ai') return 'opencode-go';
+  if (host === 'openrouter.ai') return 'openrouter';
+  return null;
+}
 
 export interface Usage {
   promptTokens: number;
@@ -88,7 +137,11 @@ async function callOnce(opts: ChatOptions, messages: ChatMessage[]): Promise<{ t
   const model = opts.tier === 'fast' ? opts.settings.fastModel : opts.settings.strongModel;
   const body: Record<string, unknown> = { model, messages, response_format: { type: 'json_object' }, stream: false };
   // DeepSeek models think by default; structured answers don't need it and come back faster without.
-  if (/(^|\.)deepseek\.com$/.test(checkBaseUrl(opts.settings.baseUrl).hostname)) body.thinking = { type: 'disabled' };
+  const provider = providerFor(checkBaseUrl(opts.settings.baseUrl).href);
+  if (provider === 'deepseek') body.thinking = { type: 'disabled' };
+  const headers: Record<string, string> = { Authorization: `Bearer ${opts.key}`, 'Content-Type': 'application/json' };
+  // OpenCode Go refuses requests without a stable session id (400 MissingSessionID, checked 2026-12-12).
+  if (provider === 'opencode-go') headers['x-opencode-session'] = opts.settings.sessionId || 'slate';
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 90_000);
@@ -98,13 +151,17 @@ async function callOnce(opts: ChatOptions, messages: ChatMessage[]): Promise<{ t
   try {
     res = await (opts.fetchImpl ?? fetch)(endpoint(opts.settings.baseUrl), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${opts.key}`, 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
   } catch {
     if (opts.signal?.aborted) throw new AiError('Cancelled.', 'network');
-    throw new AiError(ctrl.signal.aborted ? 'The AI took too long to answer.' : 'Could not reach the AI. Check your connection.', 'network');
+    if (ctrl.signal.aborted) throw new AiError('The AI took too long to answer.', 'network');
+    if (provider === 'opencode-go') {
+      throw new AiError('OpenCode Go does not accept calls from a web page. It works once the Slate relay is set up; put the relay address in Settings → AI.', 'network');
+    }
+    throw new AiError('Could not reach the AI. Check your connection.', 'network');
   } finally {
     clearTimeout(timer);
     opts.signal?.removeEventListener('abort', onAbort);

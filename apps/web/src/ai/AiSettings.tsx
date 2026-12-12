@@ -1,11 +1,13 @@
 import {
+  AI_PROVIDERS,
   AiError,
   chatValidated,
   estimateCost,
+  providerFor,
   z,
   type AiSettings as AiSettingsValues,
 } from '@slate/core/ai';
-import { Button, Card, TextInput, Toggle } from '@slate/ui';
+import { Button, Card, Select, TextInput, Toggle } from '@slate/ui';
 import { useRef, useState } from 'react';
 import { SecretField } from '../sections/settings/SecretField';
 import { loadAiSettings, requireAiKey, saveAiSettings } from './engine';
@@ -13,6 +15,17 @@ import { loadAiSettings, requireAiKey, saveAiSettings } from './engine';
 const OK_PROMPT = 'Reply with JSON only: {"ok":true}';
 
 const OK_SCHEMA = z.object({ ok: z.literal(true) });
+
+const CUSTOM = 'Custom address (relay)';
+const PROVIDER_LABELS = [...AI_PROVIDERS.map((p) => p.label), CUSTOM];
+
+const KEY_HINTS: Record<string, string> = {
+  deepseek: 'DeepSeek key from platform.deepseek.com.',
+  'opencode-go':
+    'Your OpenCode Go key (opencode.ai → Console → API keys). OpenCode blocks calls from web pages, so it starts working once the Slate relay is set up: then put the relay address below.',
+  openrouter: 'OpenRouter key from openrouter.ai/keys.',
+  custom: 'The key your relay or provider expects.',
+};
 
 export function AiSettings() {
   const [settings, setSettings] = useState<AiSettingsValues>(() => loadAiSettings());
@@ -31,6 +44,17 @@ export function AiSettings() {
     latest.current = next;
     setSettings(next);
     saveAiSettings(next);
+  }
+
+  function setProvider(label: string): void {
+    const preset = AI_PROVIDERS.find((p) => p.label === label);
+    if (!preset) return; // Custom: keep the current address and models for the owner to edit.
+    const next = { ...latest.current, baseUrl: preset.baseUrl, fastModel: preset.fastModel, strongModel: preset.strongModel };
+    latest.current = next;
+    setSettings(next);
+    saveAiSettings(next);
+    setTestResult(null);
+    setTestError(null);
   }
 
   function setAutoApply(value: boolean): void {
@@ -59,14 +83,17 @@ export function AiSettings() {
   }
 
   const autoLabel = settings.autoApply ? 'ON' : 'OFF';
+  const providerId = providerFor(settings.baseUrl);
+  const providerLabel = AI_PROVIDERS.find((p) => p.id === providerId)?.label ?? CUSTOM;
 
   return (
     <Card title="AI">
       <div className="st-stack">
+        <Select label="PROVIDER" value={providerLabel} options={PROVIDER_LABELS} onChange={setProvider} />
         <SecretField
           name="ai"
           label="AI KEY"
-          hint="DeepSeek key from platform.deepseek.com (or an OpenRouter key with the address https://openrouter.ai/api/v1). Stored on this device only, sealed with your passcode."
+          hint={`${KEY_HINTS[providerId ?? 'custom']} Stored on this device only, sealed with your passcode.`}
         />
         <TextInput
           label="ADDRESS"

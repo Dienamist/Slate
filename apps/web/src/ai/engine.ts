@@ -20,17 +20,35 @@ import { updateFile, useSession } from '../data/session';
  */
 const SETTINGS_KEY = 'slate.ai';
 
-export function loadAiSettings(): AiSettings {
+const SESSION_KEY = 'slate.ai.session';
+
+/** A random id that stays the same on this device; OpenCode Go routes and caches by it. Not a secret. */
+function deviceSessionId(): string {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Partial<AiSettings> | null;
-    return { ...DEFAULT_AI_SETTINGS, ...(raw ?? {}) };
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (saved) return saved;
+    const id = `slate-${crypto.randomUUID()}`;
+    localStorage.setItem(SESSION_KEY, id);
+    return id;
   } catch {
-    return { ...DEFAULT_AI_SETTINGS };
+    return 'slate';
   }
 }
 
+export function loadAiSettings(): AiSettings {
+  let saved: Partial<AiSettings>;
+  try {
+    saved = (JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Partial<AiSettings> | null) ?? {};
+  } catch {
+    saved = {};
+  }
+  return { ...DEFAULT_AI_SETTINGS, ...saved, sessionId: deviceSessionId() };
+}
+
 export function saveAiSettings(next: AiSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  const { sessionId: _session, ...stored } = next;
+  void _session;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
 }
 
 /** The AI key, or a plain-English AiError the UI can show. */

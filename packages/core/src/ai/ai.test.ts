@@ -3,7 +3,7 @@ import { appendCapture } from '../inbox';
 import { newList, parseList, serializeList } from '../formats/list';
 import { applyOps, unsortedCaptures, type FileAccess } from './executor';
 import { Op, OpsResponse } from './ops';
-import { AiError, chatValidated, checkBaseUrl, DEFAULT_AI_SETTINGS, estimateCost } from './provider';
+import { AI_PROVIDERS, AiError, chatValidated, checkBaseUrl, DEFAULT_AI_SETTINGS, estimateCost, providerFor } from './provider';
 import { buildSortContext, sortInbox } from './sort';
 
 const TASKS = serializeList({
@@ -79,6 +79,47 @@ describe('provider', () => {
     expect(seen[0]!.thinking).toEqual({ type: 'disabled' });
     expect(seen[0]!.response_format).toEqual({ type: 'json_object' });
     expect(res.usage.promptTokens).toBe(2000);
+  });
+
+  it('OpenCode Go gets its session header and no DeepSeek thinking flag', async () => {
+    const go = AI_PROVIDERS.find((p) => p.id === 'opencode-go')!;
+    const calls: Array<{ url: string; headers: Record<string, string>; body: { thinking?: unknown; model: string } }> = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ops":[]}' } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await chatValidated(OpsResponse, {
+      settings: { ...DEFAULT_AI_SETTINGS, ...go, sessionId: 'dev-1' },
+      key: 'k',
+      tier: 'fast',
+      messages: [],
+      fetchImpl,
+    });
+    expect(calls[0]!.url).toBe('https://opencode.ai/inference/go/openai/v1/chat/completions');
+    expect(calls[0]!.headers['x-opencode-session']).toBe('dev-1');
+    expect(calls[0]!.body.thinking).toBeUndefined();
+    expect(calls[0]!.body.model).toBe('deepseek-v4.1-flash');
+  });
+
+  it('a blocked OpenCode Go call explains the relay instead of blaming the connection', async () => {
+    const go = AI_PROVIDERS.find((p) => p.id === 'opencode-go')!;
+    const err = await chatValidated(OpsResponse, {
+      settings: { ...DEFAULT_AI_SETTINGS, ...go },
+      key: 'k',
+      tier: 'fast',
+      messages: [],
+      fetchImpl: (async () => {
+        throw new TypeError('Failed to fetch');
+      }) as unknown as typeof fetch,
+    }).catch((e: unknown) => e);
+    expect((err as AiError).message).toMatch(/relay/);
+  });
+
+  it('recognises the built-in providers by address', () => {
+    expect(providerFor('https://api.deepseek.com')).toBe('deepseek');
+    expect(providerFor('https://opencode.ai/inference/go/openai/v1')).toBe('opencode-go');
+    expect(providerFor('https://openrouter.ai/api/v1')).toBe('openrouter');
+    expect(providerFor('https://slate-relay.example.workers.dev/ai')).toBeNull();
   });
 
   it('gives up after the retry and keeps the raw text', async () => {
