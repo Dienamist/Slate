@@ -1,8 +1,10 @@
 import type { SignalDay } from '@slate/core';
 import { Button, Modal, sound, TextInput } from '@slate/ui';
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { setSignals, skipToday, snoozeGate, snoozesLeft } from '../data/signal';
 import './gate.css';
+
+const SuggestChips = lazy(() => import('../ai/SuggestChips'));
 
 export interface SignalGateProps {
   date: string;
@@ -221,6 +223,12 @@ export function SignalGate({ date, yesterday, suggestions }: SignalGateProps) {
             />
           ))}
         </div>
+
+        <Suspense fallback={null}>
+          <Suspense fallback={null}>
+          <SuggestChips onPick={fill} />
+        </Suspense>
+        </Suspense>
 
         {chips.length > 0 ? (
           <div className="gt-chips" role="group" aria-label="Suggestions">

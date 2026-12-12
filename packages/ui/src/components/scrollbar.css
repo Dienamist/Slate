@@ -1,0 +1,68 @@
+/* Custom scrollbar (WP-13). shadcn ScrollArea shape, drawn with Paper Kit tokens.
+   No shadows, gradients, transitions or animations (SPEC §6). */
+
+.pk-scrollbar {
+  position: absolute;
+  padding: 2px;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pk-scrollbar[hidden] {
+  display: none;
+}
+
+.pk-scrollbar--horizontal {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  cursor: pointer;
+}
+
+.pk-scrollbar--vertical {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: pointer;
+}
+
+.pk-scrollbar__thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--ink-3);
+  touch-action: none;
+  will-change: transform;
+}
+
+.pk-scrollbar--horizontal .pk-scrollbar__thumb {
+  top: 50%;
+  left: 2px;
+  height: 8px;
+  cursor: grab;
+}
+
+.pk-scrollbar--vertical .pk-scrollbar__thumb {
+  top: 2px;
+  left: 50%;
+  width: 8px;
+  cursor: grab;
+}
+
+.pk-scrollbar--horizontal .pk-scrollbar__thumb:hover,
+.pk-scrollbar--horizontal.pk-scrollbar--dragging .pk-scrollbar__thumb {
+  height: 10px;
+  background: var(--ink-2);
+}
+
+.pk-scrollbar--vertical .pk-scrollbar__thumb:hover,
+.pk-scrollbar--vertical.pk-scrollbar--dragging .pk-scrollbar__thumb {
+  width: 10px;
+  background: var(--ink-2);
+}
+
+.pk-scrollbar--dragging .pk-scrollbar__thumb {
+  cursor: grabbing;
+}

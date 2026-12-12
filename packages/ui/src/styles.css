@@ -11,4 +11,5 @@
 @import './tokens.css';
 @import './base.css';
 @import './components/components.css';
+@import './components/scrollbar.css';
 @import './fx/fx.css';

@@ -2,6 +2,7 @@ import { appendCapture, DEFAULT_CONFIG, inboxPath } from '@slate/core';
 import { Button, localHHMM, Modal, sound, TextArea, Toast } from '@slate/ui';
 import { useEffect, useState } from 'react';
 import { useSession, writeFile } from '../data/session';
+import { MicButton } from '../voice/MicButton';
 
 const TZ = DEFAULT_CONFIG.time_zone;
 
@@ -13,10 +14,14 @@ function today(): string {
 export function Capture({ open, onClose }: { open: boolean; onClose(): void }) {
   const conn = useSession((s) => s.conn);
   const [text, setText] = useState('');
+  const [fromVoice, setFromVoice] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) setText('');
+    if (open) {
+      setText('');
+      setFromVoice(false);
+    }
   }, [open]);
 
   useEffect(() => {
@@ -24,6 +29,13 @@ export function Capture({ open, onClose }: { open: boolean; onClose(): void }) {
     const id = window.setTimeout(() => setToast(null), 2200);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  function addVoice(spoken: string): void {
+    const value = spoken.trim();
+    if (!value) return;
+    setFromVoice(true);
+    setText((prev) => (prev.trim() === '' ? value : `${prev.trimEnd()} ${value}`));
+  }
 
   async function save(): Promise<void> {
     const value = text.trim();
@@ -34,13 +46,14 @@ export function Capture({ open, onClose }: { open: boolean; onClose(): void }) {
       const current = engine ? await engine.read(path) : null;
       const next = appendCapture(current, {
         time: localHHMM(new Date(), TZ),
-        kind: 'text',
+        kind: fromVoice ? 'voice' : 'text',
         device: conn?.device ?? 'device',
         text: value,
       });
       await writeFile(path, next);
       sound.play('button');
       setText('');
+      setFromVoice(false);
       setToast('Captured');
       onClose();
     } catch (err) {
@@ -69,6 +82,7 @@ export function Capture({ open, onClose }: { open: boolean; onClose(): void }) {
           }}
         />
         <div className="sh-capture__actions">
+          <MicButton onText={addVoice} />
           <Button variant="primary" onClick={() => void save()} disabled={text.trim() === ''}>
             SAVE
           </Button>

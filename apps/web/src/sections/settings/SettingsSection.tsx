@@ -18,6 +18,8 @@ import {
 import { useState } from 'react';
 import { useSession } from '../../data/session';
 import { usePrefs } from '../../shell/prefs';
+import { AiSettings } from '../../ai/AiSettings';
+import { VoiceSettings } from '../../voice/VoiceSettings';
 import './settings.css';
 
 const TZ = DEFAULT_CONFIG.time_zone;
@@ -223,6 +225,10 @@ export default function SettingsSection() {
           </p>
         </div>
       </Card>
+
+      <AiSettings />
+
+      <VoiceSettings />
 
       <Card title="SECURITY">
         <div className="st-stack">

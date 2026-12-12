@@ -96,6 +96,27 @@
   border: var(--border) solid var(--rule);
   border-radius: var(--radius-ctl);
   background: var(--paper);
+  /* The bars are ours (ScrollBar); hide the native ones. */
+  scrollbar-width: none;
+}
+
+.gr-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Room for the custom scrollbars down the right and along the bottom. */
+.gr-scrollwrap {
+  position: relative;
+  padding-right: 12px;
+  padding-bottom: 12px;
+}
+
+.gr-scrollwrap > .pk-scrollbar--horizontal {
+  right: 12px;
+}
+
+.gr-scrollwrap > .pk-scrollbar--vertical {
+  bottom: 12px;
 }
 
 .gr-scroll:focus-visible {

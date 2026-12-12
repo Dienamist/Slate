@@ -7,6 +7,7 @@ import {
   GridCell,
   Icon,
   Modal,
+  ScrollBar,
   Select,
   Sheet,
   SignalCard,
@@ -114,6 +115,7 @@ export default function Kit() {
   const [modalOpen, setModalOpen] = useState(false);
   const [status, setStatus] = useState<StatusState>('synced');
   const headerRef = useRef<HTMLDivElement>(null);
+  const scrollDemoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     sound.unlockOnFirstGesture();
@@ -290,6 +292,36 @@ export default function Kit() {
                   <GridCell state={state} align="right" value={`${state.toUpperCase()} · RIGHT`} />
                 </div>
               ))}
+            </div>
+          </Card>
+        </div>
+
+        <div className="kit__panel kit__wide" data-testid="kit-scrollbar">
+          <Card title="SCROLLBAR" kicker="HORIZONTAL · VERTICAL">
+            <div style={{ position: 'relative', paddingRight: 12, paddingBottom: 12 }}>
+              <div
+                ref={scrollDemoRef}
+                style={{
+                  height: 160,
+                  overflow: 'hidden',
+                  border: 'var(--border) solid var(--rule)',
+                  borderRadius: 'var(--radius-ctl)',
+                }}
+              >
+                <div
+                  style={{
+                    width: 1200,
+                    height: 600,
+                    padding: 'var(--space-3)',
+                    fontFamily: 'var(--font-display)',
+                    color: 'var(--ink-2)',
+                  }}
+                >
+                  DRAG THE THUMBS · CLICK THE TRACK TO PAGE
+                </div>
+              </div>
+              <ScrollBar target={scrollDemoRef} orientation="horizontal" />
+              <ScrollBar target={scrollDemoRef} orientation="vertical" />
             </div>
           </Card>
         </div>

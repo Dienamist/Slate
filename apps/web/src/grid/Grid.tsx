@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { getCoreRowModel, useLegacyTable, type LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { COLUMN_TYPES, type Column, type ListDoc, type Row, type View } from '@slate/core';
-import { Button, Card, Checkbox, Modal, Select, Sheet, TextInput, Toast } from '@slate/ui';
+import { Button, Card, Checkbox, Modal, ScrollBar, Select, Sheet, TextInput, Toast } from '@slate/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { addRow, deleteRows, resolveCellConflict, restoreRows, updateCells, updateRow, updateSchema, useCellConflicts, useList } from '../data/lists';
 import { CellEditor, type EditMove, type RelationOption } from './editors';
@@ -848,53 +848,57 @@ export function Grid({ path, doc, view, onOpenRow }: GridProps) {
           </div>
         </div>
 
-        <div className="gr-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown} onMouseUp={() => (draggingRef.current = false)}>
-          <div className="gr-inner" style={{ width: totalWidth, minWidth: '100%' }}>
-            <div className="gr-row gr-row--head">{headerCells}</div>
-            <div className="gr-body" style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-              {virtualizer.getVirtualItems().map((vi) => {
-                const item = items[vi.index];
-                if (!item) return null;
-                const style: CSSProperties = {
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: vi.size,
-                  transform: `translateY(${vi.start}px)`,
-                };
-                if (item.kind === 'group') {
-                  return (
-                    <div key={vi.key} className="gr-row gr-row--group" style={style}>
-                      <div className="gr-group" style={{ width: totalWidth }}>
-                        {item.label && item.label !== '' ? item.label : '—'}
+        <div className="gr-scrollwrap">
+          <div className="gr-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown} onMouseUp={() => (draggingRef.current = false)}>
+            <div className="gr-inner" style={{ width: totalWidth, minWidth: '100%' }}>
+              <div className="gr-row gr-row--head">{headerCells}</div>
+              <div className="gr-body" style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+                {virtualizer.getVirtualItems().map((vi) => {
+                  const item = items[vi.index];
+                  if (!item) return null;
+                  const style: CSSProperties = {
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: vi.size,
+                    transform: `translateY(${vi.start}px)`,
+                  };
+                  if (item.kind === 'group') {
+                    return (
+                      <div key={vi.key} className="gr-row gr-row--group" style={style}>
+                        <div className="gr-group" style={{ width: totalWidth }}>
+                          {item.label && item.label !== '' ? item.label : '—'}
+                        </div>
                       </div>
+                    );
+                  }
+                  const row = item.row as Row;
+                  return (
+                    <div key={vi.key} className="gr-row" style={style}>
+                      {visibleColumns.map((col) => renderCell(row, col))}
                     </div>
                   );
-                }
-                const row = item.row as Row;
-                return (
-                  <div key={vi.key} className="gr-row" style={style}>
-                    {visibleColumns.map((col) => renderCell(row, col))}
-                  </div>
-                );
-              })}
-            </div>
-            {hasTotals ? (
-              <div className="gr-row gr-row--foot">
-                {visibleColumns.map((col) => (
-                  <div
-                    key={col.key}
-                    className="gr-cell gr-cell--foot"
-                    style={{ width: w(col), minWidth: w(col) }}
-                  >
-                    {computeTotal(rows, col)}
-                  </div>
-                ))}
+                })}
               </div>
-            ) : null}
-            <div className="gr-row gr-row--new" ref={newRowRef}>{newRowCells}</div>
+              {hasTotals ? (
+                <div className="gr-row gr-row--foot">
+                  {visibleColumns.map((col) => (
+                    <div
+                      key={col.key}
+                      className="gr-cell gr-cell--foot"
+                      style={{ width: w(col), minWidth: w(col) }}
+                    >
+                      {computeTotal(rows, col)}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <div className="gr-row gr-row--new" ref={newRowRef}>{newRowCells}</div>
+            </div>
           </div>
+          <ScrollBar target={scrollRef} orientation="horizontal" />
+          <ScrollBar target={scrollRef} orientation="vertical" />
         </div>
         {overflowing ? <p className="gr-hint">{visibleColumns.length} COLUMNS · SWIPE SIDEWAYS FOR MORE →</p> : null}
 

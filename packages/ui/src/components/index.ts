@@ -13,3 +13,4 @@ export * from './SignalCard';
 export * from './StatusLine';
 export * from './GridCell';
 export * from './Icon';
+export * from './ScrollBar';

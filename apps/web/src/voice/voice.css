@@ -1,0 +1,52 @@
+/* Hold-to-talk mic (WP-12). No shadows, gradients, transitions or animations.
+   Four grey levels; red (--signal) is never used here. */
+
+.vc-mic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.vc-mic__btn--off {
+  color: var(--ink-3);
+  border-color: var(--ink-3);
+}
+
+.vc-mic__live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 42ch;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.vc-mic__state {
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+
+.vc-mic__final {
+  color: var(--ink);
+}
+
+.vc-mic__interim {
+  color: var(--ink-3);
+}
+
+.vc-mic__hint {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}

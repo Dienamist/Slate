@@ -9,13 +9,15 @@ import {
   type SignalDay,
 } from '@slate/core';
 import { Button, Card, Modal, SignalCard, sound, TextInput, type SignalStreakState } from '@slate/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useFile } from '../../data/hooks';
 import { useList } from '../../data/lists';
 import { cfg, toggleItem, useSignal } from '../../data/signal';
 import { navigate } from '../../router';
 import { collectAgenda, type AgendaItem, type AgendaSection } from './agenda';
 import './today.css';
+
+const SortSheet = lazy(() => import('../../ai/SortSheet'));
 
 const CLIENTS = 'business/clients.md';
 const ENGAGEMENTS = 'business/engagements.md';
@@ -184,6 +186,7 @@ export default function TodaySection() {
   const [proofFor, setProofFor] = useState<string | null>(null);
   const [proof, setProof] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   const inboxCount = inbox.content ? parseInbox(inbox.content).filter((capture) => !capture.sorted).length : 0;
   const openItems = day?.items.filter((item) => !item.done) ?? [];
@@ -272,19 +275,15 @@ export default function TodaySection() {
         )}
       </Card>
 
-      <Card
-        title="INBOX"
-        actions={
-          <Button disabled aria-disabled="true">
-            SORT WITH AI (PHASE 6)
-          </Button>
-        }
-      >
-        <p className="td-hint">
-          {inboxCount === 0
-            ? 'No unsorted captures today.'
-            : `${inboxCount} unsorted capture${inboxCount === 1 ? '' : 's'} today.`}
-        </p>
+      <Card title="INBOX">
+        <div className="td-inbox">
+          <p className="td-hint">
+            {inboxCount === 0
+              ? 'No unsorted captures today.'
+              : `${inboxCount} unsorted capture${inboxCount === 1 ? '' : 's'} today.`}
+          </p>
+          {inboxCount > 0 ? <Button onClick={() => setSortOpen(true)}>SORT WITH AI</Button> : null}
+        </div>
       </Card>
 
       {closeDayDue(now, cfg) ? (
@@ -304,6 +303,12 @@ export default function TodaySection() {
           ) : null}
           <p className="td-hint">Carry open items to tomorrow when you set the next SIGNAL.</p>
         </Card>
+      ) : null}
+
+      {sortOpen ? (
+        <Suspense fallback={null}>
+          <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} />
+        </Suspense>
       ) : null}
 
       <Modal open={proofFor !== null} title="PROOF (OPTIONAL)" onClose={closeProof}>

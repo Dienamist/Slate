@@ -10,7 +10,7 @@ import {
   type IconName,
   type StatusState,
 } from '@slate/ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { SectionId } from '../App';
 import { useFile } from '../data/hooks';
 import { useSession } from '../data/session';
@@ -33,6 +33,8 @@ const NAV: NavItem[] = [
   { id: 'notes', label: 'NOTES', path: '/notes', icon: 'notes' },
 ];
 
+const AskSheet = lazy(() => import('../ai/AskSheet'));
+
 const TZ = DEFAULT_CONFIG.time_zone;
 
 function go(path: string): void {
@@ -46,6 +48,7 @@ export function Layout({ section, children }: { section: SectionId; children: Re
   const status = useSession((s) => s.status);
   const engine = useSession((s) => s.engine);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
   const inbox = useFile(inboxPath(today));
@@ -145,6 +148,14 @@ export function Layout({ section, children }: { section: SectionId; children: Re
         })}
         <button
           type="button"
+          className={['sh-nav__item', 'sh-nav__ask'].filter(Boolean).join(' ')}
+          aria-haspopup="dialog"
+          onClick={() => setAskOpen(true)}
+        >
+          <span className="sh-nav__label">ASK</span>
+        </button>
+        <button
+          type="button"
           className={['sh-nav__item', 'sh-nav__settings', section === 'settings' ? 'sh-nav__item--active' : null]
             .filter(Boolean)
             .join(' ')}
@@ -180,6 +191,12 @@ export function Layout({ section, children }: { section: SectionId; children: Re
       </div>
 
       <Capture open={captureOpen} onClose={() => setCaptureOpen(false)} />
+
+      {askOpen ? (
+        <Suspense fallback={null}>
+          <AskSheet open={askOpen} onClose={() => setAskOpen(false)} />
+        </Suspense>
+      ) : null}
     </>
   );
 }

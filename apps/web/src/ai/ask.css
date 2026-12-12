@@ -1,0 +1,187 @@
+/* AI surfaces (WP-11): ASK sheet and SIGNAL suggestion chips. No shadows, gradients,
+   blur, transitions or animations. Every colour is a token; red stays for SIGNAL content. */
+
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ask-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ask-result,
+.ask-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border) solid var(--rule);
+}
+
+.ask-answer {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  line-height: var(--lh);
+  white-space: pre-wrap;
+}
+
+.ask-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.ask-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ask-sources__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-source {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-source__path {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  word-break: break-word;
+}
+
+.ask-source__quote {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.ask-meter {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+.ask-error__text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: var(--lh);
+  color: var(--ink-2);
+}
+
+.ask-context {
+  font-family: var(--font-body);
+}
+
+.ask-context__summary {
+  min-height: var(--tap);
+  padding: var(--space-1) 0;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.ask-context__text {
+  max-height: 320px;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink-2);
+  border: var(--hair) solid var(--ink-3);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sg-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.sg-hint,
+.sg-error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.sg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sg-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--tap);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-ctl);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sg-chip__text {
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.sg-chip__why {
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--ink-2);
+}

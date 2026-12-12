@@ -395,3 +395,11 @@
   text-transform: uppercase;
   color: var(--ink-2);
 }
+
+.td-inbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

@@ -1,6 +1,6 @@
 # PROGRESS
 
-## Current phase: 4 — Omarchy plugin (owner moved it ahead of the relay; Phases 5 relay and 6 AI deferred by owner)
+## Current phase: 6–7 — AI + voice, built in direct mode (no relay); plugin round 2 shipped
 
 ## Kickoff answers (2026-12-11)
 | # | Question | Answer |
@@ -14,6 +14,7 @@
 | 7 | Day | 05:00 start, quiet 00:30–05:00, Asia/Karachi |
 
 ## Verified facts
+- DeepSeek (api-docs.deepseek.com, 2026-12-12): base `https://api.deepseek.com`, models `deepseek-flash` and `deepseek-v4-pro`, JSON mode on, thinking on by default (we send it disabled). CORS allows the Pages origin. Deepgram: `nova-3`, browser auth via `/v1/auth/grant` JWT, CORS allows the Pages origin.
 - OpenCode Go: provider `opencode-go`, base `https://opencode.ai/inference/go/openai/v1`, models `deepseek-v4.1-flash`, `deepseek-v4-pro` (models.dev, 2026-12-11). Endpoint only accepts OpenCode clients (requires `x-opencode-session`), so workers run through the OpenCode CLI.
 - Toolchain: Node 22, pnpm 10.28, Vite 8, React 19.3, TypeScript 6.0 (typescript-eslint does not support TS 7 yet), Vitest 5, Playwright 1.63 (pinned to the preinstalled browser).
 
@@ -36,6 +37,16 @@
 - [x] WP-04 shell/onboarding/lock/capture/settings · WP-05 notes editor + history (DeepSeek, reviewed; lead fixed an editor/pull race)
 - [x] `slate-notes` seeded (config, theme, 5 lists, welcome note)
 - [ ] Live test against the real repo: GitHub API writes are blocked from the build container. Opt-in test `packages/core/src/sync/live.test.ts` for the owner's machine.
+
+## AI + voice log (2026-12-12)
+- Owner asked for AI and voice now. Built in **direct mode**: the browser calls DeepSeek and Deepgram itself with keys sealed by the passcode (AES-GCM, PBKDF2 310k) in Dexie. No relay yet.
+- Lead-owned: `@slate/core/ai` (provider, ops schemas, executor, sort prompt), secrets vault, CSP, review and merge.
+- Workers (DeepSeek via OpenCode): WP-10 Sort cards + AI settings, WP-12 voice, WP-13 custom scrollbar. All reviewed. WP-11 (Ask + gate suggestions) stalled for 15 min with broken imports, so the lead took it over and finished it: zod schemas instead of hand-rolled parsers, `@slate/core/ai` imports, lazy chips.
+- Review fixes:
+  - CSP now allows api.deepseek.com, openrouter.ai, api.deepgram.com and wss://api.deepgram.com;
+  - the audio worklet is a same-origin file, so there are no blob: scripts;
+  - zod is re-exported from `@slate/core/ai`, keeping it out of the first download (initial JS 158.8 KB gz).
+- Scrollbar: drag, track-click paging and resize all verified in Chromium on desktop and iPad emulation.
 
 ## Phase 2–3 log
 - [x] SIGNAL format + merge, schedule (05:00 boundary, quiet hours, gate nag, ladder) — lead, fake-clock tests
@@ -113,6 +124,15 @@ What was built:
 8. Turn on Stand mode from the corner button for the e-paper dashboard.
 
 ## Deviations / notes
+- **AI/voice without the relay (§8, §9, §12):**
+  - Keys live on each device, sealed with the passcode, rather than in the relay.
+  - Only DeepSeek and OpenRouter addresses work, because the CSP allows only those hosts.
+  - The sort commit message is the normal sync message, not "AI sort — N changes".
+  - Ask sends a capped CSV/notes context instead of a MiniSearch index.
+- **Deepgram Urdu (§9):**
+  - `nova-3` supports Urdu (`ur`) only on its own.
+  - `multi` mixes English and Hindi, so spoken Urdu comes out in Hindi script.
+  - The owner picks the language in Settings → Voice.
 - **Omarchy plugin (§10):**
   - Writes go through a Python helper, not a bundled JS module. A test keeps its SIGNAL format byte-identical to `packages/core`.
   - It ships from this repo through its own self-updater, not a `slate-omarchy` subtree repo with `omarchy plugin add`. That means one repo, no publish step, and updates with no action from the owner.
