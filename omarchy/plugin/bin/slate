@@ -1042,6 +1042,55 @@ def setup_interactive(args) -> int:
     return 0
 
 
+def shell_plugin() -> dict | None:
+    """Our entry in the running shell's plugin list, or None if the shell has not found it."""
+    try:
+        out = subprocess.run(["omarchy-shell", "shell", "listPlugins"], capture_output=True, text=True, timeout=15).stdout
+        return next((p for p in json.loads(out or "[]") if isinstance(p, dict) and p.get("id") == PLUGIN_ID), None)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def enable_in_shell(wait_s: float = 15.0) -> bool:
+    """Put the widget on the bar. The shell scans in the background, so wait until it knows the plugin."""
+    if not which("omarchy-shell"):
+        print("No omarchy-shell here: the bar widget needs Omarchy 4. The `slate` command still works.")
+        return False
+    run_quiet(["omarchy-shell", "shell", "rescanPlugins"])
+    deadline = time.time() + wait_s
+    found = shell_plugin()
+    while found is None and time.time() < deadline:
+        time.sleep(0.25)
+        found = shell_plugin()
+    if found is None:
+        print(f"Omarchy has not picked the plugin up yet. Run: omarchy-shell shell rescanPlugins && omarchy plugin enable {PLUGIN_ID}")
+        return False
+    if found.get("enabled"):
+        return True
+    r = subprocess.run(["omarchy-shell", "shell", "enablePlugin", PLUGIN_ID, "{}"], capture_output=True, text=True, timeout=30)
+    if r.stdout.strip() != "ok":
+        print(f"Could not put Slate on the bar ({(r.stdout or r.stderr).strip()}). Run: omarchy plugin enable {PLUGIN_ID}")
+        return False
+    print("Slate is on the bar.")
+    return True
+
+
+def cmd_doctor(_args) -> int:
+    """Plain-language check of everything the bar depends on."""
+    def line(ok, text):
+        print(("ok    " if ok else "FIX   ") + text)
+    v = subprocess.run(["omarchy-version"], capture_output=True, text=True).stdout.strip() if which("omarchy-version") else ""
+    line(bool(v), f"Omarchy {v or 'not found'}")
+    line(which("omarchy-shell"), "omarchy-shell " + ("found" if which("omarchy-shell") else "missing (needs Omarchy 4)"))
+    line((plugin_dir() / "manifest.json").is_file(), f"plugin files in {plugin_dir()} (version {installed_version()[:7] or 'none'})")
+    p = shell_plugin() if which("omarchy-shell") else None
+    line(p is not None, "shell knows the plugin" if p else f"shell has not found it: omarchy-shell shell rescanPlugins")
+    if p is not None:
+        line(bool(p.get("enabled")), "enabled on the bar" if p.get("enabled") else f"not enabled: omarchy plugin enable {PLUGIN_ID}")
+    line(load_cred() is not None, "notes repo connected" if load_cred() else "not connected: slate setup")
+    return 0
+
+
 def cmd_install(args) -> int:
     try:
         ensure_source()
@@ -1052,12 +1101,7 @@ def cmd_install(args) -> int:
     except (RuntimeError, OSError, subprocess.SubprocessError) as e:
         print(f"Install failed: {e}")
         return 1
-    if which("omarchy-shell"):
-        run_quiet(["omarchy-shell", "shell", "rescanPlugins"])
-    if which("omarchy-plugin-enable"):
-        rc = subprocess.run(["omarchy-plugin-enable", PLUGIN_ID]).returncode
-        if rc != 0:
-            print(f"Could not enable automatically; run: omarchy plugin enable {PLUGIN_ID}")
+    enable_in_shell()
     bindir = HOME / ".local/bin"
     bindir.mkdir(parents=True, exist_ok=True)
     link = bindir / "slate"
@@ -1087,6 +1131,8 @@ def cmd_parse_signal(_args) -> int:
 
 
 COMMANDS = {
+    "doctor": cmd_doctor,
+    "enable": lambda _a: 0 if enable_in_shell() else 1,
     "tick": cmd_tick,
     "done": cmd_done,
     "set": cmd_set,

@@ -68,6 +68,8 @@ slate done s2           mark an item done
 slate skip "reason"     skip today, with the reason recorded
 slate capture "text"    add a line to inbox/YYYY-MM-DD.md
 slate open              open the Slate web app
+slate doctor            check everything the bar needs, with the fix for anything missing
+slate enable            put the widget on the bar
 slate setup             connect (or reconnect) the notes repo
 slate update [--force]  update now
 ```

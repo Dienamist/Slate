@@ -421,6 +421,31 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(log.read_text().splitlines()[-1], "shell reloadPlugins")
 
 
+    def test_install_waits_for_the_shell_to_find_the_plugin_before_enabling(self):
+        """The shell scans in the background: enabling straight after rescanPlugins answers 'unknown'."""
+        bindir = self.tmp / "fakebin"
+        bindir.mkdir()
+        n = self.tmp / "n"
+        log = self.tmp / "shell.log"
+        (bindir / "omarchy-shell").write_text(f"""#!/bin/sh
+echo "$@" >> {log}
+case "$2" in
+  listPlugins)
+    c=$(cat {n} 2>/dev/null || echo 0); c=$((c+1)); echo $c > {n}
+    if [ $c -lt 3 ]; then echo '[]'; elif grep -q enablePlugin {log}; then echo '[{{"id":"dienamist.slate","enabled":true}}]'; else echo '[{{"id":"dienamist.slate","enabled":false}}]'; fi ;;
+  enablePlugin) if [ $(cat {n}) -ge 3 ]; then echo ok; else echo unknown; fi ;;
+esac
+""")
+        (bindir / "omarchy-shell").chmod(0o755)
+        os.environ["PATH"] = f"{bindir}:/usr/bin:/bin"
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(self.m.enable_in_shell(wait_s=5))
+        self.assertIn("on the bar", out.getvalue())
+        self.assertIn("shell enablePlugin dienamist.slate {}", log.read_text())
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(self.m.enable_in_shell(wait_s=5))  # already enabled: nothing to do
+        self.assertEqual(log.read_text().count("enablePlugin"), 1)
+
 class PluginShapeTest(unittest.TestCase):
     """The rules omarchy-plugin-validate enforces, checked here because CI has no Omarchy."""
 
